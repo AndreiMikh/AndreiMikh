@@ -1,6 +1,4 @@
-# ==============================================================================
 # Root Source Resolution Composite Action
-#
 # Purpose:
 #   Turns the Selected Root Engine + Root Source Branch (+ Optional Commit /
 #   Branch Override) Into Everything Later Jobs Need:
@@ -8,11 +6,9 @@
 #     - Exact Full / Short Commit SHA to Build
 #     - Root Engine Version (Commit Count + Engine Offset)
 #     - Latest Manager Tag (Git Tags First, Releases Second, Fallback Last)
-#
 # Supports Two Host Types:
-#     - GitHub Repositories     : Queried With GH CLI / GraphQL
-#     - Self-Hosted Repositories: Queried With Gitea REST API v1 (SukiSU-Nova)
-# ==============================================================================
+#     - GitHub Repositories     : Queried with GH CLI / GraphQL
+#     - Self-Hosted Repositories: Queried with Gitea REST API v1 (SukiSU-Nova)
 name: 🧩 Resolve Root Source
 description: Resolve Root Source
 # Define Inputs Passed From Calling Workflow
@@ -86,29 +82,19 @@ runs:
       # Enable Strict Bash Error Handling
       run: |
         set -Eeuo pipefail
-
-        # ----------------------------------------------------------------------
         # Constants
-        # ----------------------------------------------------------------------
         # SukiSU-Nova Source Repository
         # Hosted On a Self-Managed Git Server (Gitea / Forgejo Style), Not GitHub
         # Written as a Full URL so Every Step can Tell Two Host Types Apart
         SUKISUREPO="https://git.zako.shirkneko.top:20004/shirkneko/SukiSU"
-
-        # ----------------------------------------------------------------------
         # Repository Host Helpers
         # GitHub Repositories          : Written as 'Owner / Repository' (Queried with GH CLI)
         # Self-Hosted Git Repositories : Written as a Full URL (Queried with Gitea REST API v1)
         # GH Token is Never Sent to a Self-Hosted Server
         # Every Helper Below Takes the Repository First, so Callers Never Need
-        # to Care Which Host Type They are Talking To
-        # ----------------------------------------------------------------------
-
-        # Return Success When Repository is a Full URL (Self-Hosted)
+        # Care Which Host Type They are Talking to Return Success When Repository is a Full URL (Self-Hosted)
         isselfhosted() { [[ "${1:-}" =~ ^https?://. ]]; }
-
         # Convert a Repository URL Into its Gitea API Base
-        # Example : https://host:port/owner/repo -> https://host:port/api/v1/repos/owner/repo
         giteaapi() {
           local url="${1%/}"
           # Split URL Into Scheme, Host (With Port) and Owner / Repository Slug
@@ -127,7 +113,7 @@ runs:
         }
 
         # Print Branch Name if Branch Exists
-        # Branch Slashes are URL Encoded For GitHub (feature/x -> feature%2Fx)
+        # Branch Slashes are URL Encoded For GitHub
         repobranchname() {
           local repo="$1" branch="$2"
           if isselfhosted "$repo"; then
@@ -137,7 +123,7 @@ runs:
           fi
         }
 
-        # Succeed Only if Branch Exists (Prints Nothing, Exit Code is the Answer)
+        # Succeed Only if Branch Exists (Prints Nothing, Exit Code is Answer)
         repobranchexists() {
           local repo="$1" branch="$2"
           if isselfhosted "$repo"; then
@@ -158,7 +144,7 @@ runs:
         }
 
         # Resolve a Full (or Short) Commit SHA Into its Full SHA
-        # Fails When the Commit Does Not Exist in the Repository
+        # Fails When the Commit Does Not Exist in Repository
         repocommitsha() {
           local repo="$1" commit="$2"
           if isselfhosted "$repo"; then
@@ -169,7 +155,7 @@ runs:
         }
 
         # Print Identical / Behind / Ahead / Diverged For a Commit Compared Against a Branch
-        # (Same Meaning as the GitHub Compare API 'Status' Field)
+        # (Same Meaning as GitHub Compare API 'Status' Field)
         #   identical : Commit is the Branch Tip
         #   behind    : Commit is an Ancestor of the Branch (Older Commit On Branch)
         #   ahead     : Commit Contains the Branch Tip (Newer Than Branch)
@@ -183,7 +169,7 @@ runs:
             ahead="$(giteaget "${api}/compare/${branch}...${commit}" | jq -er '.total_commits')" || return 1
             # Commits Present in Branch but Not in Selected Commit
             behind="$(giteaget "${api}/compare/${commit}...${branch}" | jq -er '.total_commits')" || return 1
-            # Translate the Two Counters Into the GitHub Style Status Word
+            # Translate Two Counters Into GitHub Style Status Word
             if [[ "$ahead" == "0" && "$behind" == "0" ]]; then
               echo "identical"
             elif [[ "$ahead" == "0" ]]; then
@@ -193,15 +179,15 @@ runs:
             else
               echo "diverged"
             fi
+ 
           else
             gh api "repos/${repo}/compare/${branch}...${commit}" --jq '.status'
           fi
         }
 
         # Print Version History as JSON (Same Shape as GitHub GraphQL Response)
-        #   { data: { repository: { object: { oid, history: { totalCount } } } } }
-        # oid         : Full SHA of the Requested Reference
-        # totalCount  : Number of Commits Reachable From That Reference
+        # OID          : Full SHA of Requested Reference
+        # Total Count  : Number of Commits Reachable From Reference
         repoversiondata() {
           local repo="$1" ref="$2"
           if isselfhosted "$repo"; then
@@ -218,11 +204,11 @@ runs:
             total="$(grep -i '^x-total:' "$headers" | tr -d '\r' | awk '{print $2}')"
             oid="$(jq -r '.[0].sha // empty' <<< "$body")"
             rm -f "$headers"
-            # Rebuild the GitHub Style Response so the Caller Needs One Parser Only
+            # Rebuild GitHub Style Response so Caller Needs One Parser Only
             jq -n --arg oid "$oid" --arg total "$total" \
               '{data:{repository:{object:{oid:$oid,history:{totalCount:($total|tonumber)}}}}}'
           else
-            # GitHub: One GraphQL Query Returns Both the SHA and the Commit Count
+            # GitHub: One GraphQL Query Returns Both SHA and Commit Count
             gh api graphql \
               -f query='
                 query($owner: String!, $repo: String!, $expression: String!) {
@@ -276,14 +262,12 @@ runs:
           fi
         }
 
-        # ----------------------------------------------------------------------
-        # Resolution State (Filled In By the Steps Below)
-        # ----------------------------------------------------------------------
+        # Resolution State (Filled in by Steps Below)
         # Branch Used by the Root Engine Setup Script
         MANAGERBRANCH=""
         # Engine-Specific Setup Argument (Empty = Setup Script Default)
         BRANCHPATH=""
-        # Name of the Manager APK Artifact Produced by Upstream CI
+        # Name of Manager APK Artifact Produced by Upstream CI
         MANAGERARTIFACT=""
         # Setup / Source Repository Used For Cloning or Preparing Manager
         KSUREPO=""
@@ -292,10 +276,8 @@ runs:
         VERSIONBRANCH=""
         # Engine Specific Number Added to Commit Count to Get the KSU Version
         VERSIONOFFSET=""
-
-        # ----------------------------------------------------------------------
+ 
         # Step 1 : Map Selected Root Source Branch to Manager Settings
-        # ----------------------------------------------------------------------
         case "$ROOTBRANCHSOURCE" in
           BakaSU-Main)
             MANAGERBRANCH="main"
@@ -329,12 +311,10 @@ runs:
             ;;
         esac
 
-        # ----------------------------------------------------------------------
         # Step 2 : Map Selected Root Engine to its Repositories
         # KSUREPO     : Where the Source is Cloned / Pinned From
         # VERSIONREPO : Where Commit Count / Tags are Read From
         # RELEASEREPO : Where Manager Tags and Releases are Read From
-        # ----------------------------------------------------------------------
         case "$ROOTENGINE" in
           SukiSU-Nova)
             # SukiSU Now Lives On The Self-Hosted Git Server (Full URL, Not GitHub)
@@ -369,17 +349,15 @@ runs:
             ;;
         esac
 
-        # ----------------------------------------------------------------------
         # Step 3 : Resolve the Branch Commits are Taken From
-        # Builtin Uses the 'builtin' Setup Argument but Lives On 'main'
-        # Everything Else Uses the Setup Argument, Falling Back to Manager Branch
-        # ----------------------------------------------------------------------
+        # Builtin Uses 'Builtin' Setup Argument but Lives On 'Main'
+        # Everything Else Uses Setup Argument, Falling Back to Manager Branch
         if [[ "$ROOTBRANCHSOURCE" == "SukiSU-Nova-Builtin" ]]; then
           ROOTSOURCEBRANCH="main"
         else
           ROOTSOURCEBRANCH="${BRANCHPATH:-$MANAGERBRANCH}"
         fi
-        # Repository Where the Commit is Looked Up
+        # Repository Where Commit is Looked Up
         ROOTSOURCEREPO="$KSUREPO"
 
         # Validate Resolution
@@ -405,10 +383,8 @@ runs:
         echo "└─ [Info] 📦 Manager Artifact : $MANAGERARTIFACT"
         echo "------------------------------"
 
-        # ----------------------------------------------------------------------
-        # Step 4 : Decide How the Root Source Version is Counted
-        # KSU Version = Commit Count of Version Reference + Engine Offset
-        # ----------------------------------------------------------------------
+        # Step 4 : Decide How Root Source Version is Counted
+        # Root Source Version = Commit Count of Version Reference + Engine Offset
         VERSIONCOUNTREPO="$VERSIONREPO"
         VERSIONCOUNTREF=""
         case "$ROOTENGINE" in
@@ -423,7 +399,7 @@ runs:
           KernelSU-Next)
             VERSIONOFFSET="30000"
             VERSIONBRANCH="$ROOTSOURCEBRANCH"
-            # Count Commits On Upstream Manager Branch, Not On the Fork
+            # Count Commits On Upstream Manager Branch, Not on Fork
             VERSIONCOUNTREPO="KernelSU-Next/KernelSU-Next"
             VERSIONCOUNTREF="$MANAGERBRANCH"
             ;;
@@ -461,9 +437,7 @@ runs:
         echo "└─ [Info] ➕ Version Offset    : $VERSIONOFFSET"
         echo "------------------------------"
 
-        # ----------------------------------------------------------------------
-        # Step 5 : Validate the Version Branch Exists
-        # ----------------------------------------------------------------------
+        # Step 5 : Validate Version Branch Exists
         echo "└─ [Info] 🔎 Validating Version Branch..."
         # Works For Both GitHub and Self-Hosted Repositories
         if ! repobranchexists "$VERSIONCOUNTREPO" "${VERSIONCOUNTREF:-$VERSIONBRANCH}" >/dev/null 2>&1; then
@@ -472,17 +446,17 @@ runs:
           echo "└─ [Info] Branch     : ${VERSIONCOUNTREF:-$VERSIONBRANCH}"
           exit 1
         fi
+ 
         echo "✔ Version Branch : ${VERSIONCOUNTREF:-$VERSIONBRANCH}"
 
-        # ----------------------------------------------------------------------
         # Step 6 : Resolve Root Engine Commit
-        # ROOTCOMMIT Accepts:
+        # Root Source Commit Accepts:
         # Empty               : Latest Commit of Selected Root Source Branch
         # 7-40 Hex Characters : Exact Commit (Must Belong to Root Source Branch)
         # Branch Name         : Latest Commit of that Branch
         # ----------------------------------------------------------------------
-        # ROOTCOMMITFALLBACK : True When a Mismatched Commit Was Replaced By Branch Tip
-        # ROOTCOMMITKIND     : latest (Empty Input) | commit (Exact SHA) | branch (Named Branch)
+        # ROOTCOMMITFALLBACK : True When a Mismatched Commit was Replaced by Branch Tip
+        # ROOTCOMMITKIND     : Latest (Empty Input) | Commit (Exact SHA) | Branch (Named Branch)
         ROOTCOMMITFALLBACK=false
         ROOTCOMMITKIND="latest"
         ROOTCOMMITFULL=""
@@ -496,7 +470,7 @@ runs:
           if [[ -n "$ROOTCOMMITFULL" ]]; then
             ROOTCOMMITKIND="commit"
           elif repobranchexists "$ROOTSOURCEREPO" "$ROOTCOMMIT" >/dev/null 2>&1; then
-            # Hex-Looking Names that are Not Commits Fall Through to Branches too
+            # Hex-Looking Names That are Not Commits Fall Through to Branches too
             ROOTCOMMITKIND="branch"
           else
             # Input is Neither a Known Commit Nor an Existing Branch
@@ -533,7 +507,7 @@ runs:
             fi
 
             # Validate First Root Commit 7 Characters
-            # Skipped After Fallback Since the Commit Was Replaced On Purpose
+            # Skipped After Fallback Since Commit was Replaced on Purpose
             if [[ "$ROOTCOMMITFALLBACK" != true && \
                   "${ROOTCOMMITFULL:0:7}" != "${ROOTCOMMIT:0:7}" ]]; then
               echo "└─ [Warn] ⚠️ Resolved Commit Does Not Match Input"
@@ -553,7 +527,7 @@ runs:
             }
             ;;
           *)
-            # No Input: Use Latest Commit of the Selected Root Source Branch
+            # No Input: Use Latest Commit of Selected Root Source Branch
             echo "└─ [Info] 🌿 Using Latest Commit From Branch : $ROOTSOURCEBRANCH"
             ROOTCOMMITFULL="$(
               repobranchcommit "$ROOTSOURCEREPO" "$ROOTSOURCEBRANCH"
@@ -579,14 +553,12 @@ runs:
         echo "└─ [Info] 🔖 Resolved Commit : $ROOTCOMMITSHORT"
         echo "└─ [Info] 🔖 Full Commit SHA : $ROOTCOMMITFULL"
 
-        # ----------------------------------------------------------------------
         # Step 7 : Resolve Root Source Version (Commit Count + Offset)
-        # ----------------------------------------------------------------------
         echo ""
         echo "------------------------------"
         echo "└─ [Info] 🔎 Resolving $ROOTENGINE Root Source Version..."
         # KernelSU-Next Uses Upstream Version Branch, Not Fork Commit
-        # Every Other Engine Counts Commits Up To the Exact Selected Commit
+        # Every Other Engine Counts Commits Up to Exact Selected Commit
         if [[ "$ROOTENGINE" != "KernelSU-Next" ]]; then
           VERSIONCOUNTREF="${ROOTCOMMITFULL}^{commit}"
         fi
@@ -629,8 +601,8 @@ runs:
         echo "└─ [Info] 📊 Version Commit : ${RESOLVEDCOMMIT:0:7}"
         echo "└─ [Info] 📊 Commit Count   : $COMMITCOUNT"
 
-        # Ensure the Counted Commit is Exactly the Selected Commit
-        # (Not Applicable to KernelSU-Next, Which Counts Upstream Instead of the Fork)
+        # Ensure Counted Commit is Exactly the Selected Commit
+        # (Not Applicable to KernelSU-Next, Which Counts Upstream Instead of Fork)
         if [[ "$ROOTENGINE" != "KernelSU-Next" ]]; then
           [[ "${RESOLVEDCOMMIT,,}" == "${ROOTCOMMITFULL,,}" ]] || {
             echo "└─ [Warn] ⚠️ Selected Commit Does Not Match Resolved Commit"
@@ -654,10 +626,8 @@ runs:
         echo "└─ [Info] 📊  Offset              : $VERSIONOFFSET"
         echo "└─ [Info] 🔢 Root Source Version  : $KSUVERSION"
 
-        # ----------------------------------------------------------------------
         # Step 8 : Resolve Latest Manager Tag
-        # Order: Git Tags -> Published Releases -> Generated Fallback Tag
-        # ----------------------------------------------------------------------
+        # Order  : Git Tags -> Published Releases -> Generated Fallback Tag
         echo "------------------------------"
         echo "└─ [Info] 🔎 Resolving Latest Manager Tag..."
         # Primary: Git Tags (Highest Version Wins)
@@ -694,8 +664,8 @@ runs:
           if [[ -n "$MANAGERTAG" ]]; then
             echo "└─ [Info] ✔ Manager Tag From Release    : $MANAGERTAG"
           else
-            # Last Resort: Generate a Tag From the Root Source Version
-            # Keeps Downstream Steps From Failing On an Empty Tag
+            # Last Resort: Generate a Tag From Root Source Version
+            # Keeps Downstream Steps From Failing on an Empty Tag
             echo "└─ [Warn] ⚠️ No Manager Tag Found"
             echo "└─ [Info] Release Repository            : $RELEASEREPO"
             echo "└─ [Info] Manager Artifact              : $MANAGERARTIFACT"
@@ -703,12 +673,11 @@ runs:
             echo "└─ [Warn] ⚠️ Using Fallback Manager Tag : $MANAGERTAG"
           fi
         fi
+ 
         echo "└─ [Info] 🏷️ Latest Manager Tag : $MANAGERTAG"
 
-        # ----------------------------------------------------------------------
         # Step 9 : Export Remaining Outputs and Display Final Summary
-        # (Commit Outputs Were Already Exported After Step 6)
-        # ----------------------------------------------------------------------
+        # (Commit Outputs were Already Exported After Step 6)
         {
           echo "managerbranch=$MANAGERBRANCH"
           echo "branchpath=$BRANCHPATH"
