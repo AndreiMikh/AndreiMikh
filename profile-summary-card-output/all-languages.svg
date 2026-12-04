@@ -7,32 +7,32 @@
 <text x="40" y="130" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#f0f6fc">Kotlin</text>
 <rect x="190" y="115" width="470" height="16" rx="8" fill="#21262d"/>
 <rect x="190" y="115" width="470" height="16" rx="8" fill="#58a6ff"/>
-<text x="680" y="130" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">48.02%</text>
-<text x="860" y="130" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#6e7681">265.7 KB</text>
+<text x="680" y="130" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">43.80%</text>
+<text x="860" y="130" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#6e7681">224.2 KB</text>
 <text x="40" y="173" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#f0f6fc">C</text>
 <rect x="190" y="158" width="470" height="16" rx="8" fill="#21262d"/>
-<rect x="190" y="158" width="375" height="16" rx="8" fill="#58a6ff"/>
-<text x="680" y="173" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">38.33%</text>
+<rect x="190" y="158" width="444" height="16" rx="8" fill="#58a6ff"/>
+<text x="680" y="173" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">41.44%</text>
 <text x="860" y="173" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#6e7681">212.1 KB</text>
 <text x="40" y="216" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#f0f6fc">C++</text>
 <rect x="190" y="201" width="470" height="16" rx="8" fill="#21262d"/>
-<rect x="190" y="201" width="83" height="16" rx="8" fill="#58a6ff"/>
-<text x="680" y="216" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">8.53%</text>
+<rect x="190" y="201" width="98" height="16" rx="8" fill="#58a6ff"/>
+<text x="680" y="216" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">9.23%</text>
 <text x="860" y="216" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#6e7681">47.2 KB</text>
 <text x="40" y="259" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#f0f6fc">Shell</text>
 <rect x="190" y="244" width="470" height="16" rx="8" fill="#21262d"/>
-<rect x="190" y="244" width="25" height="16" rx="8" fill="#58a6ff"/>
-<text x="680" y="259" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">2.60%</text>
+<rect x="190" y="244" width="30" height="16" rx="8" fill="#58a6ff"/>
+<text x="680" y="259" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">2.81%</text>
 <text x="860" y="259" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#6e7681">14.4 KB</text>
 <text x="40" y="302" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#f0f6fc">Assembly</text>
 <rect x="190" y="287" width="470" height="16" rx="8" fill="#21262d"/>
-<rect x="190" y="287" width="13" height="16" rx="8" fill="#58a6ff"/>
-<text x="680" y="302" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">1.43%</text>
+<rect x="190" y="287" width="16" height="16" rx="8" fill="#58a6ff"/>
+<text x="680" y="302" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">1.54%</text>
 <text x="860" y="302" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#6e7681">7.9 KB</text>
 <text x="40" y="345" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#f0f6fc">Python</text>
 <rect x="190" y="330" width="470" height="16" rx="8" fill="#21262d"/>
-<rect x="190" y="330" width="10" height="16" rx="8" fill="#58a6ff"/>
-<text x="680" y="345" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">1.06%</text>
+<rect x="190" y="330" width="12" height="16" rx="8" fill="#58a6ff"/>
+<text x="680" y="345" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">1.15%</text>
 <text x="860" y="345" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#6e7681">5.9 KB</text>
 <text x="40" y="388" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#f0f6fc">Makefile</text>
 <rect x="190" y="373" width="470" height="16" rx="8" fill="#21262d"/>
