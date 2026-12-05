@@ -3,14 +3,14 @@
 #   Finds, Downloads and Uploads Manager APK That Belongs to Selected
 #   Root Engine, Using Whatever Host Engine's Release Repository Lives on
 # Supports Two Host Types :
-#   - Self-Hosted Forgejo / Gitea (SukiSU-Nova)
+#   Self-Hosted Forgejo / Gitea (SukiSU-Nova)
 #       APK is Taken From Release Assets (Forgejo has No GitHub Actions Artifacts API)
 #       Queried Through the Gitea REST API v1, Unauthenticated
 #       GH Token is Never Sent to Self-Hosted Server
 #   - GitHub (KernelSU-Next, BakaSU, KernelSU)
-#       Repository Written as 'Owner/Repository'
+#       Repository Written as 'Owner / Repository'
 #       APK is Taken From Artifacts of a Successful Build Manager Workflow Run
-# Expects Inputs From the 'Resolve Root Source' Action
+# Expects Inputs From 'Resolve Root Source' Action
 name: 🤖 Resolve Root Source Manager APK
 description: Resolve Root Source Manager APK
 # Define Inputs Passed From Calling Workflow
@@ -22,7 +22,7 @@ inputs:
   KSUREPOSITORY:
     required: true
   # Repository Holding Manager Builds
-  # 'Owner/Repository' = GitHub, Full URL = Self-Hosted Forgejo / Gitea
+  # 'Owner / Repository' = GitHub, Full URL = Self-Hosted Forgejo / Gitea
   RELEASEREPOSITORY:
     required: true
   # Manager Branch Used to Filter GitHub Workflow Runs
@@ -92,11 +92,13 @@ runs:
           slug="${slug%.git}"
           echo "${scheme}://${host}/api/v1/repos/${slug}"
         }
+
         # Unauthenticated GET Against a Self-Hosted Server
         # Retries Cover Transient Errors on Self-Managed Server
         giteaget() {
           curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 "$@"
         }
+ 
         # Succeed When Release JSON Contains at Least One APK Asset
         # Used to Decide Whether a Release Entry is Usable or Next Fallback Needed
         releasehasapk() {
@@ -106,7 +108,9 @@ runs:
             | length > 0
           ' >/dev/null 2>&1 <<< "${1:-}"
         }
+  
         echo "└─ [Info] 🚀 APK Resolver Started..."
+ 
         # Fresh Output Directory per Engine so APKs Never Mix Between Engines
         MANAGERAPKDIR="${RUNNER_TEMP}/ManagerAPK-${ROOTENGINE}"
         rm -rf "$MANAGERAPKDIR"
@@ -176,6 +180,7 @@ runs:
             echo "└─ [Info] 🔄 Tag Release Unusable, Falling Back to Latest Release"
             RELEASEJSON="$(giteaget "${SELFAPI}/releases/latest" 2>/dev/null || true)"
           fi
+  
           # Lookup 3 : Newest Published Release That Actually has an APK
           # (Latest Release can be a Source-Only Release Without APK Assets)
           if ! releasehasapk "$RELEASEJSON"; then
@@ -433,6 +438,7 @@ runs:
               echo "0"
             fi
           )"
+
           echo "└─ [Info] 📦 Manager Artifact Count : $artifactcount"
           # Download and Extract Manager Artifacts
           if [[ "$artifactcount" -gt 0 ]]; then
