@@ -61,7 +61,7 @@ runs:
       id: root-engine-apk
       shell: bash
       # Export Composite Action Inputs
-      # GITHUB_TOKEN is Only Used Against Fithub.com, Never Self-Hosted Servers
+      # GH Token is Only Used Against Github API, Never Self-Hosted Servers
       env:
         GITHUB_TOKEN: ${{ github.token }}
         KSUREPOSITORY: ${{ inputs.KSUREPOSITORY }}
@@ -88,7 +88,7 @@ runs:
           local rest="${url#*://}"
           local host="${rest%%/*}"
           local slug="${rest#*/}"
-          # API Expects the Slug Without a Trailing '.git'
+          # API Expects Slug Without a Trailing '.Git'
           slug="${slug%.git}"
           echo "${scheme}://${host}/api/v1/repos/${slug}"
         }
@@ -107,7 +107,7 @@ runs:
           ' >/dev/null 2>&1 <<< "${1:-}"
         }
         echo "└─ [Info] 🚀 APK Resolver Started..."
-        # Fresh Output Directory Per Engine so APKs Never Mix Between Engines
+        # Fresh Output Directory per Engine so APKs Never Mix Between Engines
         MANAGERAPKDIR="${RUNNER_TEMP}/ManagerAPK-${ROOTENGINE}"
         rm -rf "$MANAGERAPKDIR"
         mkdir -p "$MANAGERAPKDIR"
@@ -270,9 +270,9 @@ runs:
 
           echo "└─ [Info] 🆔 Discovered Workflow ID: $WORKFLOWID"
           echo "└─ [Info] 🔎 Fetching Successful Manager Runs..."
-          # KernelSU-Next : Manager Lives Upstream and its Runs Do Not Match
+          # KernelSU-Next : Manager Lives Upstream and its Runs do Not Match
           # Fork Commit, so Runs are Selected by Branch Only
-          # Other Engines : Runs Must Match Exact Selected Commit
+          # Other Engines : Runs must Match Exact Selected Commit
           if [[ "$ROOTENGINE" == "KernelSU-Next" ]]; then
             RUNSJSON="$(curl --fail --silent --show-error --get \
               -H "Authorization: Bearer $GITHUB_TOKEN" \
@@ -330,6 +330,7 @@ runs:
             else
               echo "   └─ [Info] Commit : $ROOTCOMMIT"
             fi
+    
           else
             echo "└─ [Info] 🔖 Found ${#runs[@]} Matching Manager Run(s)"
             printf '└─ [Info] 🏁 Matching Run ID: %s\n' "${runs[@]}"
@@ -503,11 +504,11 @@ runs:
             -type f \
             -name "*spoofed*.apk" \
             -delete || true
-          echo "└─ 🔖 [Result] ReSukiSU (BakaSU) APK Filtering Complete"
+          echo "└─ [Info] 🔖 ReSukiSU (BakaSU) APK Filtering Complete"
         fi
 
         # Section 4 : Verification and Outputs
-        echo "└─ 🔍 [Step 5] Verifying Output..."
+        echo "└─ [Step 5] 🔍 Verifying Output..."
         # Verify Final Manager / APK Output
         APKCOUNT="$(
           find "$MANAGERAPKDIR" \
@@ -515,18 +516,18 @@ runs:
             -name "*.apk" |
           wc -l
         )"
-        echo "└─ 📦 [Result] APK Count  : $APKCOUNT"
+        echo "└─ [Info] 📦 APK Count  : $APKCOUNT"
         if [[ "$APKCOUNT" -gt 0 ]]; then
           APKMANAGER="true"
-          echo "└─ ✔️ [Result] Manager APK Resolution Successful"
-          echo "└─ 📦 [Result] APKs Found : $APKCOUNT"
+          echo "└─ [Info] ✔️ Manager APK Resolution Successful"
+          echo "└─ [Info] 📦 APKs Found : $APKCOUNT"
           find "$MANAGERAPKDIR" \
             -type f \
             -name "*.apk" \
             -print \
             -exec ls -lh {} \;
         else
-          echo "└─ ⚠️ [Warn] No Usable Manager APK Files Found"
+          echo "└─ [Warn] ⚠️ No Usable Manager APK Files Found"
         fi
 
         # Step Outputs
@@ -538,11 +539,11 @@ runs:
           echo "selectedrun=$selectedrun"
           echo "ksuversion=$KSUVERSION"
         } >> "$GITHUB_OUTPUT"
-        echo "└─ 📤 [Result] Manager APK Available  : $APKMANAGER"
-        echo "└─ 📦 [Result] APK Count              : $APKCOUNT"
-        echo "└─ 🏁 [Result] Selected Run / Release : $selectedrun"
-        echo "└─ 🔗 [Result] Release Repository     : $RELEASEREPOSITORY"
-        echo "└─ 🎉 [Result] APK Resolver Completed"
+        echo "└─ [Info] 📤 Manager APK Available  : $APKMANAGER"
+        echo "└─ [Info] 📦 APK Count              : $APKCOUNT"
+        echo "└─ [Info] 🏁 Selected Run / Release : $selectedrun"
+        echo "└─ [Info] 🔗 Release Repository     : $RELEASEREPOSITORY"
+        echo "└─ [Info] 🎉 APK Resolver Completed"
 
     # Upload Resolved APKs as Workflow Artifact (Only When at Least One APK Exists)
     # Works the Same For GitHub and Self-Hosted Sources, APKs are Already Local
