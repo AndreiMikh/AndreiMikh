@@ -170,7 +170,7 @@ runs:
  
         echo "└─ [Info] 📦 BORE Patch : $(basename "$PATCH")"
         # Navigate to Common Kernel Directory
-        # All Relative Paths Below (Kernel / Sched/...) Depends on
+        # All Relative Paths Below (Kernel / Sched /...) Depends on
         cd "$COMMONKERNELFOLDER"
     
         # Section 3 : BORE Patch Application
@@ -197,7 +197,7 @@ runs:
             echo "└─ [Info] ℹ️ EEVDF Base Slice Already Normalized / Not Present"
           fi
 
-          # Remember Reject Files That Existed Before BORE (From Other Patches)
+          # Remember Reject Files Existed Before BORE (From Other Patches)
           # Only New Rejects Created by Patch Should Fail the Build
           REJBEFORE="$(find . -name '*.rej' -type f -print | sort)"
           # Apply BORE Scheduler Patch
@@ -255,9 +255,9 @@ runs:
           echo "└─ [Info] ℹ️ Set Protect Slice() Not Present, Skipping..."
         fi
 
-        # Resolve Sched BORE Definition
-        # EEVDF: Sched BORE Source
-        # CFS: Sched Fair Source
+        # Resolve SCHED BORE Definition
+        # EEVDF : SCHED BORE Source
+        # CFS   : Sched Fair Source
         # Kernel 5.15 / 5.10 Use Bool; Newer Versions Use U8
         # Accept Both Initializer Values to Support Repeated Builds
         echo "└─ [Info] 🔎 Locating Sched BORE Definition..."
@@ -284,7 +284,7 @@ runs:
         # DEFAULTBORE=Enabled  : BORE Starts Active at Boot
         # DEFAULTBORE=Disabled : BORE Starts Inactive at Boot
         # Does Not Disable BORE Kernel Compilation
-        # Users Can Still Toggle at Runtime Through the Sched BORE Sysctl
+        # Users can Still Toggle at Runtime Through SCHED BORE Sysctl
         echo "└─ [Info] ⚙️ Configuring BORE Runtime Default..."
         sed -i -E \
           "s/^([[:space:]]*(u8|bool)[[:space:]]+__read_mostly[[:space:]]+sched_bore[[:space:]]*=[[:space:]]*)[01];/\1${BORERUNTIMEDEFAULT};/" \
@@ -293,26 +293,26 @@ runs:
         grep -qE \
           "^[[:space:]]*(u8|bool)[[:space:]]+__read_mostly[[:space:]]+sched_bore[[:space:]]*=[[:space:]]*${BORERUNTIMEDEFAULT};" \
           "$BORESRC" || {
-            echo "└─ [Warn] ⚠️ Could Not Configure Sched BORE Runtime Default"
+            echo "└─ [Warn] ⚠️ Could Not Configure SCHED BORE Runtime Default"
             exit 1
           }
  
         if [[ "$BORERUNTIMEDEFAULT" == "1" ]]; then
-          echo "└─ [Info] 📌 Sched BORE Defaults to 1 (Active at Boot)"
+          echo "└─ [Info] 📌 SCHED BORE Defaults to 1 (Active at Boot)"
         else
-          echo "└─ [Info] 📌 Sched BORE Defaults to 0 (Inactive at Boot)"
+          echo "└─ [Info] 📌 SCHED BORE Defaults to 0 (Inactive at Boot)"
         fi
 
         # Kernel 6.6 / 6.1 / 5.15 / 5.10
         # Restore Dequeue Task Fair() BORE Block Using a Stable Anchor
-        # The Patch Hunk For This Block Often Fails on Vendor Trees, so it is
+        # Patch Hunk For Block Often Fails on Vendor Trees, so it is
         # Re-Inserted Directly After Util Est Dequeue() When Missing
         case "$KERNELVERSION" in
           5.10|5.15|6.1|6.6)
             FAIRC="$COMMONKERNELFOLDER/kernel/sched/fair.c"
             echo "└─ [Info] 🔧 Checking Dequeue Task Fair() BORE Block..."
-            # Ensure Dequeue Insertion Anchor Is Unique
-            # (Inserting at the Wrong Match Would Silently Break Scheduling)
+            # Ensure Dequeue Insertion Anchor is Unique
+            # (Inserting at Wrong Match Would Silently Break Scheduling)
             n="$(grep -cF 'util_est_dequeue(&rq->cfs, p);' "$FAIRC" || true)"
             [[ "$n" == "1" ]] || {
               echo "└─ [Warn] ⚠️ Dequeue Task Fair Anchor Not Unique : $n Matches"
@@ -388,7 +388,7 @@ runs:
         esac
 
         # Kernel 6.6 / 6.12
-        # Insert Sched BORE Init() Before Wait Bit Init()
+        # Insert SCHED BORE Init() Before Wait Bit Init()
         # Without This Call BORE Tunables are Never Initialized at Boot
         case "$KERNELVERSION" in
           6.12|6.6)
@@ -401,9 +401,9 @@ runs:
               exit 1
             }
    
-            # Avoid Duplicate Sched BORE Initialization Calls
+            # Avoid Duplicate SCHED BORE Initialization Calls
             if grep -q 'sched_bore_init();' "$COREC"; then
-              echo "└─ [Info] 📌 Sched BORE Init() Already Present"
+              echo "└─ [Info] 📌 SCHED BORE Init() Already Present"
             else
               # Insert BORE Initialization Before Wait Bit Init()
               awk '
@@ -423,7 +423,7 @@ runs:
   
               ' "$COREC" > "$COREC.new" || {
                 rm -f "$COREC.new"
-                echo "└─ [Warn] ⚠️ Failed to Insert Sched BORE Init()"
+                echo "└─ [Warn] ⚠️ Failed to Insert SCHED BORE Init()"
                 exit 1
               }
  
@@ -432,8 +432,8 @@ runs:
               echo "└─ [Info] 📌 Sched BORE Init() Inserted"
             fi
 
-            # Verify Sched BORE Init() is Inside a Function
-            # Prototype / Extern Lines Are Excluded, Only the Call Site Counts
+            # Verify SCHED BORE Init() is Inside a Function
+            # Prototype / Extern Lines are Excluded, Only Call Site Counts
             verifyinfunction "$COREC" 'sched_bore_init();' 'sched_bore_init()' \
               '^[[:space:]]*(extern|void)' || {
               echo "└─ [Warn] ⚠️ Sched BORE Init() Verification Failed"
@@ -442,7 +442,7 @@ runs:
             ;;
         esac
 
-        # Section 5 : Kernel Configuration
+        # Section 5 : BORE Kernel Default Configuration
         # Enable BORE in Kernel Default Configuration
         # Runtime Default is Controlled Separately by DEFAULTBORE
         echo "└─ [Info] ⚙️ Enabling BORE Kernel Configuration..."
@@ -462,14 +462,14 @@ runs:
 
         # Verify Final Kernel Default Configuration
         grep -q '^CONFIG_SCHED_BORE=y$' "$DEFCONFIG" || {
-          echo "└─ [Warn] ⚠️ Failed to Enable BORE in Kernel Configuration"
+          echo "└─ [Warn] ⚠️ Failed to Enable BORE in Kernel Default Configuration"
           exit 1
         }
   
         echo "└─ [Info] 📌 BORE Kernel Configuration Applied Successfully"
         # Section 6 : Reject Checker and Summary
         # Run Existing Kernel Reject Checker When Available
-        # Sourced (Not Executed) so its checkrejects() Function Becomes Callable
+        # Sourced (Not Executed) so its Check Rejects() Function Becomes Callable
         echo "└─ [Info] 🔍 Checking Kernel Patch Rejections..."
         if [[ -n "${REJECTCHECKER:-}" && -f "$REJECTCHECKER" ]]; then
           source "$REJECTCHECKER"
@@ -496,5 +496,6 @@ runs:
           echo "└─ [Result] 📌 Runtime        : Inactive (Default: 0)"
         fi
 
-        echo "└─ [Result] 📌 Configuration  : CONFIG_SCHED_BORE=y"
+        echo "└─ [Result] 📌 Configuration  : SCHED BORE Set to Y"
         echo "------------------------------"
+        
