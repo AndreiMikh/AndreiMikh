@@ -2,9 +2,9 @@ name: Configure Root Engine
 description: Configure and Install Selected Kernel Root Engine
 # Overview
 # Composite Action Does Four Things:
-#   1. Validates the Metadata Resolved by the Calling Workflow
-#   2. Downloads the Engine's setup.sh From the EXACT Requested Commit
-#   3. Runs setup Script, Then Pins Cloned Source to That Same Commit
+#   1. Validates Metadata Resolved by Calling Workflow
+#   2. Downloads Engine's setup.sh From Exact Requested Commit
+#   3. Runs setup Script, Then Pins Cloned Source to Same Commit
 #   4. Applies Engine-Specific Tweaks (Branding, SuSFS, Fallback Version)
 # Supported Engines : SukiSU-Nova, BakaSU, KernelSU-Next, KernelSU
 # Define Inputs Passed From Calling Workflow
@@ -86,18 +86,19 @@ runs:
       # Enable Strict Bash Error Handling
       run: |
         set -Eeuo pipefail
-        # Step 1 : Helper Functions
+        # Section 1 : Helper Functions
         # Repository Host Helpers
         # GitHub Repositories      : 'Owner / Repository'
         # Self-Hosted Repositories : Full URL (SukiSU-Nova - Gitea / Forgejo Style Server)
         # Return Success When Repository is a Full URL (Self-Hosted)
         isselfhosted() { [[ "${1:-}" =~ ^https?://. ]]; }
         # Convert a Repository URL Into its Raw Web Base (Used For Raw File Downloads)
-        # Strips Trailing Slash and '.git' Suffix, so Both Forms Give Same Base
+        # Strips Trailing Slash and 'Git' Suffix, so Both Forms Give Same Base
         giteaweb() {
           local url="${1%/}"
           echo "${url%.git}"
         }
+
         # Convert Either Repository Format Into a Cloneable Git URL
         repourl() {
           if isselfhosted "$1"; then
@@ -106,24 +107,25 @@ runs:
             echo "https://github.com/${1}.git"
           fi
         }
+  
         # Create a Git Shim That Turns Every 'Git Clone' Into a Blobless Partial Clone
         # Full Commit / Tag History is Kept (Version Counting Still Works)
         # File Contents are Downloaded Only For Checked Out Revision
         # Servers Without Filter Support Ignore Option and Clone Normally
-        # Why a Shim : The Upstream setup.sh Calls 'git clone' Itself, so the
-        # Only Way to Change its Behavior Without Editing It is to Put a Wrapper
-        # Named 'git' Earlier in PATH
-        # Prints the Shim Directory so the Caller Can Prepend it to PATH
+        # Why Shim : Upstream Setup Script Calls 'Git Clone' Itself, so
+        # Only Way to Change its Behavior Without Editing it is to Put a Wrapper
+        # Named 'Git' Earlier in Path
+        # Prints the Shim Directory so Caller can Prepend it to Path
         makegitshim() {
           local shimdir="${RUNNER_TEMP:-/tmp}/gitshim"
           local realgit
-          # Resolve the Real Git Binary BEFORE PATH is Modified (Avoids Recursion)
+          # Resolve Real Git Binary Before Path is Modified (Avoids Recursion)
           realgit="$(command -v git)"
           rm -rf "$shimdir"
           mkdir -p "$shimdir"
           # Generated Wrapper Script:
-          #   clone    -> real git clone --filter=blob:none <original args>
-          #   anything -> real git <original args>
+          #   Clone    -> Real Git Clone
+          #   Anything -> Real Git
           printf '%s\n' \
             '#!/usr/bin/env bash' \
             'if [[ "${1:-}" == "clone" ]]; then' \
@@ -134,12 +136,11 @@ runs:
           chmod +x "$shimdir/git"
           echo "$shimdir"
         }
+ 
         # Enter Kernel Platform Directory
-        # All Engine Sources are Cloned Relative to This Location
+        # All Engine Sources are Cloned Relative to Location
         cd "$KERNELPLATFORM"
-        # ======================================================================
         # Section 2 : Input Validation (Fail Early, Before Any Network Activity)
-        # ======================================================================
         # Ensure Effective Root Engine Branch was Resolved
         if [[ -z "$MANAGERBRANCH" ]]; then
           echo "└─ [Warn] ⚠️ Effective Root Engine Branch was Not Resolved"
@@ -153,7 +154,7 @@ runs:
         fi
   
         # Validate Full Root Engine Commit SHA
-        # Only a Full 40 Character Hex SHA is Accepted, Short SHAs Can Be
+        # Only a Full 40 Character Hex SHA is Accepted, Short SHAs can be
         # Ambiguous and Branch / Tag Names Can Move, a Full SHA Cannot
         if [[ ! "$ROOTCOMMIT" =~ ^[a-fA-F0-9]{40}$ ]]; then
           echo "└─ [Warn] ⚠️ Invalid Full Root Engine Commit : $ROOTCOMMIT"
@@ -173,23 +174,20 @@ runs:
         echo "└─ [Info] 🔖 Requested Commit : ${ROOTCOMMITSHORT:-${ROOTCOMMIT:0:7}}"
         echo "└─ [Info] 🔖 Full Commit      : $ROOTCOMMIT"
         echo "------------------------------"
-        # ======================================================================
         # Section 3 : Setup Script Download and Execution
-        # ======================================================================
         # Download Setup Script From Exact Requested Commit
-        # Args : <repo> <branch> <setup argument> <full commit SHA>
-        # Using the Script From the Pinned Commit (Not a Branch) Guarantees the
-        # Installer Matches the Source Version That Gets Built
+        # Using Script From Pinned Commit (Not a Branch) Guarantees
+        # Installer Matches Source Version Gets Built
         setupengine() {
           local repo="${1:?Missing Repository}"
           local branch="${2:?Missing Branch}"
-          # '${3-}' Allows an Intentionally Empty Argument Without Tripping 'set -u'
+          # '${3-}' Allows an Intentionally Empty Argument Without Tripping
           local argument="${3-}"
           local commit="${4:-}"
           local sourcedir="${RUNNER_TEMP:-/tmp}/RootSource-${ROOTENGINE:-Unknown}"
           local setupscript="$sourcedir/setup.sh"
           local shimdir
-          # Validate Full Commit SHA Before Downloading the Script
+          # Validate Full Commit SHA Before Downloading Script
           if [[ ! "$commit" =~ ^[a-fA-F0-9]{40}$ ]]; then
             echo "└─ [Warn] ⚠️ Invalid Setup Commit : ${commit:-Missing}"
             return 1
@@ -204,8 +202,6 @@ runs:
           rm -rf "$sourcedir"
           mkdir -p "$sourcedir"
           # Build Raw Setup Script URL For Pinned Commit of Github and Self-Hosted Repository
-          # GitHub : raw.githubusercontent.com/<repo>/<sha>/kernel/setup.sh
-          # Gitea  : <base>/raw/commit/<sha>/kernel/setup.sh
           local setupurl
           if isselfhosted "$repo"; then
             setupurl="$(giteaweb "$repo")/raw/commit/${commit}/kernel/setup.sh"
@@ -214,7 +210,6 @@ runs:
           fi
  
           # Download Setup Script From Pinned Commit
-          # -f Fail on HTTP Errors, -s Silent, -S Show Errors, -L Follow Redirects
           # Retries Cover Transient Network / Rate Limit Failures
           echo "└─ [Info] 📥 Downloading Setup Script..."
           echo "└─ [Info] 🔗 Setup URL        : $setupurl"
@@ -234,7 +229,7 @@ runs:
           fi
   
           # Execute Setup Script with Fast (Blobless) Cloning Enabled
-          # PATH is Overridden For This Single Command Only, Not Globally
+          # Path is Overridden For Single Command Only, Not Globally
           shimdir="$(makegitshim)"
           echo "└─ [Info] 🚀 Executing Setup Script (Blobless Clone)..."
           if [[ -n "$argument" ]]; then
@@ -243,14 +238,12 @@ runs:
             PATH="$shimdir:$PATH" bash "$setupscript"
           fi
         }
-        # ======================================================================
+ 
         # Section 4 : Commit Pinning and Verification
-        # ======================================================================
         # Pin Existing Source Directory to Exact Commit Using Git
         # Reuses Clone Made by Setup Script (No Second Download)
         # Full SHA Cannot be Faked, Git Itself Verifies Content
         # Falls Back to a One-Commit Shallow Fetch When No Repository Exists
-        # Args : <source dir> <full commit SHA> <branch (display only)>
         checkoutrootcommit() {
           local dir="$1"
           local commit="$2"
@@ -296,16 +289,16 @@ runs:
           fi
  
           # Check Out Exact Commit and Drop Any Leftover Files
-          # --force Discards Local Changes, --detach Avoids Moving Any Branch
           echo "└─ [Info] 🔄 Checking Out Exact Root Engine Source..."
           git -C "$dir" checkout --quiet --force --detach "$commit" || {
             echo "└─ [Warn] ⚠️ Failed to Check Out Requested Commit"
             return 1
           }
-          # Remove Untracked and Ignored Files so Nothing From the Branch Tip Lingers
+ 
+          # Remove Untracked and Ignored Files so Nothing From Branch Tip Lingers
           git -C "$dir" clean -fdxq
-          # Reject Commit if Checked Out SHA Does Not Match
-          # (Compared Lowercase so Upper / Lower Case SHAs Are Treated Equally)
+          # Reject Commit if Checked Out SHA does Not Match
+          # (Compared Lowercase so Upper / Lower Case SHAs are Treated Equally)
           actual="$(git -C "$dir" rev-parse HEAD)"
           if [[ "${actual,,}" != "${commit,,}" ]]; then
             echo "└─ [Warn] ⚠️ Commit Verification Failed"
@@ -315,7 +308,7 @@ runs:
           fi
  
           # Validate Installed Source Layout
-          # Sanity Check That a Kbuild File Exists (Root or kernel/ Subdirectory)
+          # Sanity Check a Kbuild File Exists (Root or Kernel / Sub-Directory)
           if [[ ! -f "$dir/Kbuild" && ! -f "$dir/kernel/Kbuild" ]]; then
             echo "└─ [Warn] ⚠️ Installed Root Engine Source is Invalid"
             return 1
@@ -325,28 +318,28 @@ runs:
           echo "└─ [Info] 📌 Commit Verified        : $actual"
           echo "└─ [Info] 📌 Exact Source Installed : $commit"
         }
-        # ======================================================================
+  
         # Section 5 : Version Metadata Helpers
-        # ======================================================================
         # Record Root Engine Version and Export Build Metadata
-        # Writes to $GITHUB_ENV so Later Workflow Steps Can Read These Variables
+        # Writes to Environment so Later Workflow Steps can Read These Variables
         recordrootversion() {
           local GITCOMMITHASH="${ROOTCOMMIT:0:7}"
           echo "└─ [Info] 🔖 Current Commit : $GITCOMMITHASH"
           echo "└─ [Info] 🏷️ Manager Tag    : $MANAGERTAG"
           echo "└─ [Info] 🔢 KSU Version    : $KSUVERSION"
           # Make Root Engine Version Variables Available to Later Steps
-          # KSUVER is a Duplicate of KSUVERSION Kept For Compatibility With Later Steps
+          # Version is a Duplicate of KSU Version Kept For Compatibility with Later Steps
           {
             echo "KSUVERSION=$KSUVERSION"
             echo "KSUVER=$KSUVERSION"
             echo "GITCOMMITHASH=$GITCOMMITHASH"
           } >> "$GITHUB_ENV"
         }
+  
         # Update Fallback Version in Kernel / Kernel Build When Present
-        # The Fallback is Used by Kbuild When Git History Cannot be Counted
-        # (e.g. in a Shallow Clone), so Builds Still Report the Right Version
-        # Must Run From Inside the Engine Source Directory (Relative Path)
+        # Fallback is Used by Kbuild When Git History Cannot be Counted
+        # (In a Shallow Clone), so Builds Still Reports Right Version
+        # Must Run From Inside Engine Source Directory (Relative Path)
         configureksuversionfallback() {
           if [[ -f kernel/Kbuild ]] &&
              grep -q '^KSU_VERSION_FALLBACK := ' kernel/Kbuild; then
@@ -356,9 +349,8 @@ runs:
             echo "└─ [Info] 📌 KSU Version Fallback : $KSUVERSION"
           fi 
         }
-        # ======================================================================
+ 
         # Section 6 : SuSFS Integration (SukiSU-Nova Main Branch Only)
-        # ======================================================================
         # Apply Additional SuSFS Integration For SukiSU-Nova-Main
         # Flow : Enable Patch -> Fix Any Rejected Hunks -> Optional Hook Rewrite
         applysukisususfs() {
@@ -369,8 +361,8 @@ runs:
           fi
    
           # Skip Additional Integration When SuSFS is Disabled
-          # Runs When Empty, or Not Starting With "-" and Not "0"
-          # (A Leading '-' or a Literal '0' is the Caller's Way of Saying "Off")
+          # Runs When Empty, or Not Starting With '-' and Not '0'
+          # (A Leading '-' or a Literal '0' is Caller's Way of Saying 'Off')
           if [[ -n "$SUSFS" && ( "$SUSFS" == -* || "$SUSFS" == "0" ) ]]; then
             echo "└─ [Info] ⏭️ SuSFS Disabled, Skipping Additional Integration..."
             return 0
@@ -388,19 +380,16 @@ runs:
           fi
   
           # Apply Main SuSFS Enable Patch
-          # '|| true' is Intentional : Failed Hunks Leave '.rej' Files That
-          # are Handled Individually Below Instead of Aborting the Whole Run
-          # --forward Skips Hunks That Were Already Applied
           echo "└─ [Info] 🩹 Applying SuSFS Enable Patch For SukiSU-Nova Main Branch..."
           patch -p1 --forward < "$SUSFS10PATCH" || true
           # Collect Source Files with Rejected SuSFS Patch Hunks
-          # Strips the '.rej' Suffix so Names Match the 'fix-<file>.patch' Convention
           mapfile -t REJECTEDFILES < <(
             find ./kernel -maxdepth 2 -type f -name "*.rej" \
               -printf '%f\n' |
               sed 's/\.rej$//' |
               sort -u
           )
+   
           # Apply Individual SuSFS Compatibility Fixes
           if (( ${#REJECTEDFILES[@]} > 0 )); then
             echo "└─ [Info] 🔍 Found ${#REJECTEDFILES[@]} Rejected Files"
@@ -458,11 +447,8 @@ runs:
           # Confirm Additional SuSFS Integration Completed
           echo "└─ [Info] 🎉 Additional SuSFS Integration Completed Successfully"
         }
-        # ======================================================================
+  
         # Section 7 : Engine-Specific Setup
-        # Common Pattern For Every Engine:
-        #   setupengine -> cd into source -> checkoutrootcommit -> tweaks
-        # ======================================================================
         # Execute Setup and Configuration Steps For Selected Engine
         case "$ROOTENGINE" in
           SukiSU-Nova)
@@ -474,12 +460,13 @@ runs:
               echo "└─ [Warn] ⚠️ SukiSU-Nova Directory Not Found"
               exit 1
             }
+     
             # Pin Existing Clone to the Exact Verified Commit
             checkoutrootcommit "$PWD" "$ROOTCOMMIT" "$MANAGERBRANCH"
             # Apply Additional SuSFS Integration For SukiSU-Nova Main Branch
             applysukisususfs
             # Locate Makefile or Kbuild Containing Kernel Full Version
-            # First Match Wins, Search Order : kernel/ Files Before Root Files
+            # First Match Wins, Search Order : Kernel / Files Before Root Files
             KVERSIONFILE=""
             for file in kernel/Makefile kernel/Kbuild Makefile Kbuild; do
               if [[ -f "$file" ]] &&
@@ -492,7 +479,7 @@ runs:
     
             # Apply Custom SukiSU-Nova Kernel Full Version
             if [[ -n "$KVERSIONFILE" ]]; then
-              # Use the Resolved Manager Tag and Custom Crimson Branding
+              # Use Resolved Manager Tag and Custom Crimson Branding
               sed -i -E \
                 "s|^[[:space:]]*KSU_VERSION_FULL[[:space:]]*:=.*|KSU_VERSION_FULL := Crimson-${MANAGERTAG}|" \
                 "$KVERSIONFILE"
@@ -500,7 +487,7 @@ runs:
               echo "└─ [Info] 📌 Kernel Full Version : Crimson-${MANAGERTAG}"
             else
               # Warn if Full Version Definition Cannot be Located
-              # (Non-Fatal, Build Continues With Upstream Version String)
+              # (Non-Fatal, Build Continues with Upstream Version String)
               echo "└─ [Warn] ⚠️ Kernel Full Version Not Found"
               echo "└─ [Info] 📂 Current Directory : $PWD"
               # Display Existing Definitions to Help Diagnose Missing Entry
@@ -512,9 +499,10 @@ runs:
             configureksuversionfallback
             echo "└─ [Info] 🎉 SukiSU-Nova Setup Complete"
             ;;
+ 
           BakaSU)
             # Install BakaSU Using the Pinned Commit
-            # Note : Setup Argument is the Branch Name (Not BRANCHPATH)
+            # Note : Setup Argument is Branch Name (Not BRANCHPATH)
             echo "└─ [Info] 🚀 Setting Up ReSukiSU (BakaSU)..."
             setupengine "$KSUREPO" "$MANAGERBRANCH" "$MANAGERBRANCH" "$ROOTCOMMIT"
             # Enter Installed BakaSU Directory
@@ -522,23 +510,24 @@ runs:
               echo "└─ [Warn] ⚠️ BakaSU Directory Not Found"
               exit 1
             }
-            # Pin Existing Clone to the Exact Verified Commit
+ 
+            # Pin Existing Clone to Exact Verified Commit
             checkoutrootcommit "$PWD" "$ROOTCOMMIT" "$MANAGERBRANCH"
             # Export Version Metadata and Configure Fallback Version
             recordrootversion
             configureksuversionfallback
             # Configure Custom BakaSU Manager Version Format
-            # Written to the Kernel Defconfig (Skipped When Not Defined / Missing)
+            # Written to Kernel Default Configuration (Skipped When Not Defined / Missing)
             if [[ -n "${DEFCONFIG:-}" && -f "$DEFCONFIG" ]]; then
               # Remove Any Existing Entry First so Only One Definition Remains
               sed -i '/^CONFIG_KSU_FULL_NAME_FORMAT=/d' "$DEFCONFIG"
               # Prefix Manager Tag
-              # '%%' is a Literal '%' in printf, '%TAG_NAME%' is Expanded by BakaSU Itself
               printf 'CONFIG_KSU_FULL_NAME_FORMAT="Crimson-%%TAG_NAME%%"\n' >> "$DEFCONFIG"
             fi
     
             echo "└─ [Info] 🎉 BakaSU Setup Complete"
             ;;
+ 
           KernelSU-Next)
             # Install KernelSU-Next Using Requested Setup Argument
             # Note : For This Engine BRANCHPATH Doubles as Branch and Setup Argument
@@ -549,15 +538,16 @@ runs:
               echo "└─ [Warn] ⚠️ KernelSU-Next Directory Not Found"
               exit 1
             }
-            # Pin Existing Clone to the Exact Verified Commit
+  
+            # Pin Existing Clone to Exact Verified Commit
             checkoutrootcommit "$PWD" "$ROOTCOMMIT" "$MANAGERBRANCH"
             # Export Version Metadata and Configure Fallback Version
             recordrootversion
             configureksuversionfallback
-            # Apply SUSFS Inline Hook Mode When SUSFS is Enabled
-            # Enabled Unless SUSFS Looks Like '-<number>' or is '0'
-            # Replaces the Tracepoint-Based Hook Block With a Fixed "Inline" Mode String
-            # (perl -0777 Slurps the File so the Regex Can Span Multiple Lines)
+            # Apply SuSFS Inline Hook Mode When SuSFS is Enabled
+            # Enabled Unless SuSFS Looks Like '<Number>' or is '0'
+            # Replaces Tracepoint-Based Hook Block with a Fixed 'Inline' Mode String
+            # (Perl Slurps File so Regex can Span Multiple Lines)
             if [[ ! "$SUSFS" =~ ^-[0-9]+$ && "$SUSFS" != "0" ]] &&
                [[ -f kernel/supercall/dispatch.c ]]; then
               perl -0777 -i -pe '
@@ -570,8 +560,9 @@ runs:
      
             echo "└─ [Info] 🎉 KernelSU-Next Setup Complete"
             ;;
+ 
           KernelSU)
-            # Install KernelSU Using the Pinned Commit
+            # Install KernelSU Using Pinned Commit
             echo "└─ [Info] 🚀 Setting Up KernelSU..."
             setupengine "$KSUREPO" "$MANAGERBRANCH" "$MANAGERBRANCH" "$ROOTCOMMIT"
             # Enter Installed KernelSU Directory
@@ -579,28 +570,30 @@ runs:
               echo "└─ [Warn] ⚠️ KernelSU Directory Not Found"
               exit 1
             }
-            # Pin Existing Clone to the Exact Verified Commit
+  
+            # Pin Existing Clone to Exact Verified Commit
             checkoutrootcommit "$PWD" "$ROOTCOMMIT" "$MANAGERBRANCH"
             # Export Version Metadata and Configure Fallback Version
             recordrootversion
             configureksuversionfallback
             echo "└─ [Info] 🎉 KernelSU Setup Complete"
             ;;
+ 
           *)
             # Reject Any Root Engine That is Not Explicitly Supported
             echo "└─ [Warn] ⚠️ Unsupported Root Engine : $ROOTENGINE"
             exit 1
             ;;
         esac
-        # ======================================================================
+ 
         # Section 8 : Outputs and Final Summary
-        # ======================================================================
         # Publish Resolved Version and Manager Tag as Composite Outputs
-        # (Read by the 'outputs:' Block at the Top of This File)
+        # (Read by 'Outputs:' Block at Top of This File)
         {
           echo "ksuversion=$KSUVERSION"
           echo "managertag=$MANAGERTAG"
         } >> "$GITHUB_OUTPUT"
+
         # Display Final Root Engine Configuration and Version Metadata
         echo "------------------------------"
         echo "└─ [Info] 🎉 Root Engine Configuration Complete"
@@ -610,6 +603,6 @@ runs:
         echo "└─ [Info] 🔖 Requested Commit  : ${ROOTCOMMITSHORT:-${ROOTCOMMIT:0:7}}"
         echo "└─ [Info] 🔖 Full Commit SHA   : $ROOTCOMMIT"
         echo "└─ [Info] 🏷️ Manager Tag       : $MANAGERTAG"
-        echo "└─ [Info] 🔢 KSU Version       : $KSUVERSION"
+        echo "└─ [Info] 🔢 Version           : $KSUVERSION"
         echo "└─ [Info] 📁 Setup Argument    : ${BRANCHPATH:-None}"
         echo "------------------------------"
