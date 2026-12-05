@@ -1,8 +1,8 @@
 # GitHub Actions Composite Action: Kernel Build
 # Configures, Compiles and Validates an Android GKI Kernel with :
-#   - CCache Compiler Caching (Per-Build statistics)
-#   - Optional ThinLTO Linker cache (5.x Kernels)
-#   - Optional Rust toolchain (Rustc + Bindgen)
+#   - CCache Compiler Caching (Per-Build Statistics)
+#   - Optional ThinLTO Linker Cache (5.x Kernels)
+#   - Optional Rust Toolchain (Rustc + Bindgen)
 #   - Optional LLVM MLGO Register Allocation Advisor
 #   - Optional Qualcomm Oryon CPU Targeting
 name: 🏗️ Kernel Build
@@ -23,6 +23,7 @@ inputs:
   SUSFSREPOSITORY:
     description: SuSFS Repository Commit, Tag or Branch (-1 or 0 to Disable)
     required: false
+    default: "-1"
   # Enable or Disable Rust Compiler
   ENABLERUSTC:
     description: Enable or Disable Rust Compiler and Bindgen
@@ -51,7 +52,6 @@ outputs:
   mlgoenabled:
     description: Actual LLVM MLGO Activation Status
     value: ${{ steps.kernelbuild.outputs.mlgoenabled }}
-
 # Define Composite Action Execution Steps
 runs:
   using: composite
@@ -150,7 +150,7 @@ runs:
         # Validate Rust Compiler And Bindgen
         # Only Required When Kernel Source Requires Rust Support
         if [[ "${ENABLERUSTC:-false}" == "true" ]]; then
-          # Rustc Must be Available Before Attempting to Use Bindgen
+          # Rustc must be Available Before Attempting to Use Bindgen
           [[ -x "${RUSTCPATH:-}" ]] || {
             echo "└─ ⚠️ [Warn] Rust Compiler is Not Available"
             fallback "missingrustc"
@@ -307,7 +307,7 @@ runs:
 
         # Export Actual MLGO Status (Last Value Written Wins)
         echo "mlgoenabled=$MLGOENABLED" >> "$GITHUB_OUTPUT"
-        # Apply Macro Prefix Mapping To Preprocessor Flags
+        # Apply Macro Prefix Mapping to Preprocessor Flags
         KCPPFLAGS="$MPMAP"
         # Qualcomm Oryon CPU Targeting
         KCFLAGSEXTRA=()
@@ -315,7 +315,7 @@ runs:
           sm8750|sm8850|sm8845)
             echo "└─ 🔍 [Check] Checking Clang Oryon CPU Target Support..."
             echo "└─ 🛠️ [Info] Clang Version : ${CLANGVERSION%%$'\n'*}"
-            # Probe Whether The Selected Clang Accepts -mcpu=oryon-1
+            # Probe Whether the Selected Clang Accepts Oryon Optimization
             if printf 'int main(void){return 0;}\n' |
               "$CLANGFULLPATH" \
                 -mcpu=oryon-1 \
@@ -382,7 +382,6 @@ runs:
         echo "└─ 📊 [Info] Statistics Before Build :"
         ccache -s || true
         endgroup
-
         # Zero Statistics so Final Numbers Describe the Build Only
         # (Cached Objects are Kept, Only Counters are Reset)
         ccache -z >/dev/null 2>&1 || true
@@ -586,8 +585,8 @@ runs:
               fallback "ksuconfigmissing"
             fi
    
-          done
- 
+          done 
+   
         fi
 
         # Compile
