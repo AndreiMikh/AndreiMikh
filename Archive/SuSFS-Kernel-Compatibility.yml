@@ -375,14 +375,14 @@ runs:
         echo "└─ [Info] 🩹 Checking SuSFS Kallsyms Fix..."
         echo "└─ [Info] 📌 Fix Patch : $KALLSYMSFIX"
         if [[ ! -f "$KALLSYMSFIX" ]]; then
-          echo "└─ [Warn] ⚠️ Kallsyms Fix Patch Not Found, Skipping"
-          echo "└─ [Info] ℹ️ Build May Fail With : use of undeclared identifier 'p'"
+          echo "└─ [Warn] ⚠️ Kallsyms Fix Patch Not Found, Skipping..."
+          echo "└─ [Info] ℹ️ Build May Fail With : Use of Undeclared Identifier 'P'"
         elif ! grep -q 'for (p = ksu_susfs_prefixes' scripts/kallsyms.c 2>/dev/null; then
-          echo "└─ [Info] ⏭️ SuSFS Kallsyms Loop Not Present, Fix Not Required"
+          echo "└─ [Info] ⏭️ SuSFS Kallsyms Loop Not Present, Fix Not Required..."
         elif patch -R -p1 --dry-run < "$KALLSYMSFIX" >/dev/null 2>&1; then
-          echo "└─ [Info] ℹ️ Kallsyms Fix Already Applied; Skipping"
+          echo "└─ [Info] ℹ️ Kallsyms Fix Already Applied; Skipping..."
         elif patch -p1 --dry-run < "$KALLSYMSFIX" >/dev/null 2>&1; then
-          echo "└─ [Info] 🔧 Applying kallsyms Fix..."
+          echo "└─ [Info] 🔧 Applying Kallsyms Fix..."
           if patch -p1 < "$KALLSYMSFIX"; then
             echo "└─ [Info] 📌 Kallsyms Fix Applied Successfully"
           else
@@ -392,7 +392,7 @@ runs:
 
         else
           # Context Changed (Likely a Newer SuSFS That Already Declares 'p')
-          echo "└─ [Warn] ⚠️ Kallsyms Fix Does Not Match Source, Skipping"
+          echo "└─ [Warn] ⚠️ Kallsyms Fix does Not Match Source, Skipping..."
           echo "└─ [Info] ℹ️ SuSFS may Already Contains Fix"
         fi
 
@@ -456,7 +456,7 @@ runs:
         fi
 
         # Load Reject Checker and Check For Patch Rejects
-        # Fails the Build When Any '.rej' File Was Left Behind by a Patch
+        # Fails Build When Any 'Reject' File was Left Behind by a Patch
         source "$REJECTCHECKER"
         checkrejects .
         echo "└─ [Info] 🎉 Kernel Compatibility Fix Stage Completed"
@@ -484,3 +484,4 @@ runs:
         kotlinc -script "$FAKESCRIPT" Revert "$COMMONKERNELFOLDER"
         # Confirm Fake Patches were Reverted Successfully
         echo "└─ [Info] 🎉 Fake Patches Reverted Successfully"
+        
