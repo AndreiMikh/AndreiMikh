@@ -1,14 +1,12 @@
 name: Configure Root Engine
 description: Configure and Install Selected Kernel Root Engine
-# ------------------------------------------------------------------------------
 # Overview
-# This Composite Action Does Four Things:
+# Composite Action Does Four Things:
 #   1. Validates the Metadata Resolved by the Calling Workflow
 #   2. Downloads the Engine's setup.sh From the EXACT Requested Commit
-#   3. Runs setup.sh, Then Pins the Cloned Source to That Same Commit
+#   3. Runs setup Script, Then Pins Cloned Source to That Same Commit
 #   4. Applies Engine-Specific Tweaks (Branding, SuSFS, Fallback Version)
 # Supported Engines : SukiSU-Nova, BakaSU, KernelSU-Next, KernelSU
-# ------------------------------------------------------------------------------
 # Define Inputs Passed From Calling Workflow
 inputs:
   ROOTENGINE:
@@ -17,8 +15,8 @@ inputs:
   ROOTBRANCHSOURCE:
     description: Selected Root Engine Branch
     required: true
-  # Must Be a Full 40 Character SHA, The Description Above Says 7 - 40 But
-  # The Script Below Rejects Anything Shorter Than 40
+  # Must be a Full 40 Character SHA, Description Above Says 7 - 40 But
+  # Script Below Rejects Anything Shorter Than 40
   ROOTCOMMIT:
     description: Full Root Engine Commit SHA (7 - 40 Character)
     required: true
@@ -48,7 +46,7 @@ inputs:
     required: false
     default: ""
 # Expose Root Engine Metadata to Calling Workflow
-# Values are Written to $GITHUB_OUTPUT at the End of the Step Below
+# Values are Written to $GITHUB_OUTPUT at the End of Step Below
 outputs:
   ksuversion:
     description: Configured Root Engine Version
@@ -64,10 +62,10 @@ runs:
       id: rootengine
       shell: bash
       # Export Composite Action Inputs and Import Environment Variables
-      # Composite Actions Cannot Read Caller's 'env' Directly Inside Scripts
-      # Unless Re-Declared, So Everything Needed is Passed Explicitly Here
+      # Composite Actions Cannot Read Caller's 'Environment' Directly Inside Scripts
+      # Unless Re-Declared, so Everything Needed is Passed Explicitly here
       env:
-        # Caller Environment (Set Earlier in the Workflow)
+        # Caller Environment (Set Earlier in Workflow)
         KERNELPLATFORM: ${{ env.KERNELPLATFORM }}
         # Action Inputs
         ROOTENGINE: ${{ inputs.ROOTENGINE }}
@@ -86,30 +84,21 @@ runs:
         # (Fails Fast Instead of Hanging the Runner on a Login Prompt)
         GIT_TERMINAL_PROMPT: "0"
       # Enable Strict Bash Error Handling
-      # -E : ERR Traps Inherited by Functions
-      # -e : Exit on Any Failing Command
-      # -u : Treat Unset Variables as Errors
-      # -o pipefail : A Pipeline Fails if Any Stage Fails
       run: |
         set -Eeuo pipefail
-        # ======================================================================
-        # Section 1 : Helper Functions
-        # ======================================================================
+        # Step 1 : Helper Functions
         # Repository Host Helpers
         # GitHub Repositories      : 'Owner / Repository'
         # Self-Hosted Repositories : Full URL (SukiSU-Nova - Gitea / Forgejo Style Server)
-        # Return Success When the Repository is a Full URL (Self-Hosted)
-        # Usage : if isselfhosted "$repo"; then ...
+        # Return Success When Repository is a Full URL (Self-Hosted)
         isselfhosted() { [[ "${1:-}" =~ ^https?://. ]]; }
         # Convert a Repository URL Into its Raw Web Base (Used For Raw File Downloads)
-        # Strips Trailing Slash and '.git' Suffix, so Both Forms Give the Same Base
+        # Strips Trailing Slash and '.git' Suffix, so Both Forms Give Same Base
         giteaweb() {
           local url="${1%/}"
           echo "${url%.git}"
         }
         # Convert Either Repository Format Into a Cloneable Git URL
-        # 'Owner/Repo'         -> https://github.com/Owner/Repo.git
-        # 'https://host/o/r'   -> https://host/o/r.git
         repourl() {
           if isselfhosted "$1"; then
             echo "$(giteaweb "$1").git"
