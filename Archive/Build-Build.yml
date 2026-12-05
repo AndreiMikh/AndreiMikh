@@ -1,22 +1,12 @@
-# =============================================================================
 # GitHub Actions Composite Action: Kernel Build
-# -----------------------------------------------------------------------------
-# Configures, compiles and validates an Android GKI kernel with:
-#   - CCache compiler caching (per-build statistics)
-#   - Optional ThinLTO linker cache (5.x kernels)
-#   - Optional Rust toolchain (rustc + bindgen)
-#   - Optional LLVM MLGO register allocation advisor
-#   - Optional Qualcomm Oryon CPU targeting
-#
-# Environment Variables Expected From The Calling Workflow
-#   WORKDIR, WORKSPACEDIR, KERNELPLATFORM, COMMONKERNELFOLDER, OUTDIR,
-#   MANIFESTBRANCH, CPU, KERNELVERSION, FULLVERSION, BUILDMETHOD,
-#   CLANGFULLPATH, CLANGBIN, RUSTCPATH, BINDGEN, BUILDCCACHE, LLVMENABLED,
-#   CONFIG_FAKE_DISABLE, CCACHE_DIR
-# =============================================================================
+# Configures, Compiles and Validates an Android GKI Kernel with :
+#   - CCache Compiler Caching (Per-Build statistics)
+#   - Optional ThinLTO Linker cache (5.x Kernels)
+#   - Optional Rust toolchain (Rustc + Bindgen)
+#   - Optional LLVM MLGO Register Allocation Advisor
+#   - Optional Qualcomm Oryon CPU Targeting
 name: 🏗️ Kernel Build
 description: Configure, Compile and Validate Android Kernel with CCache, ThinLTO and Optional Rust Support
-
 # Define Inputs Required by Composite Action
 inputs:
   # Specify Kernel Manifest Configuration File
@@ -24,16 +14,15 @@ inputs:
     description: Kernel Manifest Configuration File
     required: true
   # Specify Root Branch Source Configuration
-  # Used to Decide Whether SUSFS Configuration Must be Verified
+  # Used to Decide Whether SuSFS Configuration must be Verified
   ROOTBRANCHSOURCE:
-    description: Root Solution Branch Source (e.g. SukiSU-Nova-Main)
+    description: Root Solution Branch Source
     required: true
-  # Specify SUSFS Repository Configuration
-  # A Negative Number or 0 Means SUSFS is Not Requested
+  # Specify SuSFS Repository Configuration
+  # Negative Number or 0 Means SuSFS is Not Requested
   SUSFSREPOSITORY:
-    description: SUSFS Repository Commit, Tag or Branch (-1 or 0 to Disable)
+    description: SuSFS Repository Commit, Tag or Branch (-1 or 0 to Disable)
     required: false
-    default: "-1"
   # Enable or Disable Rust Compiler
   ENABLERUSTC:
     description: Enable or Disable Rust Compiler and Bindgen
@@ -44,10 +33,9 @@ inputs:
     description: Enable LLVM Machine Learning Guided Optimization (MLGO)
     required: false
     default: "false"
-
 # Define Outputs Available to Calling Workflow
 outputs:
-  # Report Kernel Build Status (success or failed)
+  # Report Kernel Build Status (Success or Failed)
   fastbuildstatus:
     description: Kernel Build Status
     value: ${{ steps.kernelbuild.outputs.fastbuildstatus }}
@@ -68,9 +56,7 @@ outputs:
 runs:
   using: composite
   steps:
-    # -------------------------------------------------------------------------
     # Configure and Compile Android Kernel
-    # -------------------------------------------------------------------------
     - name: 🏗️ Kernel Build
       id: kernelbuild
       env:
@@ -102,25 +88,19 @@ runs:
       run: |
         # Enable Strict Bash Error Handling
         set -Eeuo pipefail
-
-        # ---------------------------------------------------------------------
         # Helpers
-        # ---------------------------------------------------------------------
-        # Record Build Start Time Early So Failures Can Report Duration
+        # Record Build Start Time Early so Failures can Report Duration
         FASTBUILDSTART=$(date +%s)
-
-        # Publish Safe Defaults So Outputs Exist Even When The Build Fails Early
+        # Publish Safe Defaults So Outputs Exist Even When Build Fails Early
         echo "mlgoenabled=false" >> "$GITHUB_OUTPUT"
-
         # Open and Close Collapsible Log Groups
         group()    { echo "::group::$*"; }
         endgroup() { echo "::endgroup::"; }
-
         # Handle Build Failures
-        # Records Outputs, Writes a Failure Summary and Aborts The Step
+        # Records Outputs, Writes a Failure Summary and Aborts Step
         fallback() {
           local reason="$1"
-          # Disarm ERR Trap To Avoid Recursive Failure Handling
+          # Disarm ERR Trap to Avoid Recursive Failure Handling
           trap - ERR
           endgroup
           local elapsed=$(( $(date +%s) - FASTBUILDSTART ))
@@ -133,7 +113,7 @@ runs:
             echo "fastbuildtime=$elapsed"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "## ❌ Kernel Build Failed"
+            echo "## ⚠️ Kernel Build Failed"
             echo ""
             echo "| Metric | Result |"
             echo "|---|---:|"
@@ -145,13 +125,9 @@ runs:
 
         # Route Unexpected Errors Through Failure Handler
         trap 'rc=$?; trap - ERR; echo "└─ [Info] ⚠️ Unexpected Error on Line $LINENO (Exit Code $rc)"; fallback "unexpectederror"' ERR
-
-        # Number of Parallel Jobs Used Throughout The Build
+        # Number of Parallel Jobs Used Throughout the Build
         JOBS="$(nproc)"
-
-        # ---------------------------------------------------------------------
         # Build Metadata
-        # ---------------------------------------------------------------------
         echo "------------------------------"
         echo "└─ 🚀 Kernel Build Metadata"
         echo "------------------------------"
@@ -161,10 +137,7 @@ runs:
         echo "└─ ⚙️ Method  : ${BUILDMETHOD:-Perf}"
         echo "└─ 📦 Version : ${FULLVERSION:-Unknown}"
         echo "------------------------------"
-
-        # ---------------------------------------------------------------------
         # Toolchain Validation
-        # ---------------------------------------------------------------------
         # Validate Clang Toolchain
         # Clang is Prepared by a Dedicated Clang Setup Step and CLANGFULLPATH is Persisted
         [[ -x "${CLANGFULLPATH:-}" ]] || {
@@ -174,7 +147,6 @@ runs:
 
         # Read Clang Version Once For Later Feature Checks
         CLANGVERSION="$("$CLANGFULLPATH" --version)"
-
         # Validate Rust Compiler And Bindgen
         # Only Required When Kernel Source Requires Rust Support
         if [[ "${ENABLERUSTC:-false}" == "true" ]]; then
@@ -183,6 +155,7 @@ runs:
             echo "└─ ⚠️ [Warn] Rust Compiler is Not Available"
             fallback "missingrustc"
           }
+   
           # Bindgen is Required Together with Rust Toolchain
           [[ -x "${BINDGEN:-}" ]] || {
             echo "└─ ⚠️ [Warn] Bindgen is Not Available"
@@ -226,9 +199,7 @@ runs:
           fallback "missingccache"
         fi
 
-        # ---------------------------------------------------------------------
         # Kernel Source and Android Build Environment
-        # ---------------------------------------------------------------------
         # Enter Common Kernel Source Directory
         if [[ -f "${COMMONKERNELFOLDER}/Makefile" ]]; then
           cd "$COMMONKERNELFOLDER"
@@ -240,32 +211,30 @@ runs:
 
         # Create Kernel Build Output Directory
         mkdir -p "$OUTDIR"
-
         # Load Android Kernel Build Environment
         SETUPENVSH="${KERNELPLATFORM}/build/kernel/_setup_env.sh"
         if [[ -f "$SETUPENVSH" ]]; then
           echo "└─ 🔧 Loading Android Kernel Build Environment"
-          # The Script Reads Unset Variables, So Relax Nounset Temporarily
+          # Script Reads Unset Variables, so Relax Nounset Temporarily
           set +u
           if ! source "$SETUPENVSH" >/dev/null 2>&1; then
             echo "└─ ⚠️ [Warn] Build Environment Script Reported Errors (Continuing)"
           fi
+   
           set -u
+    
           # Restore Explicitly Selected Clang After Sourcing Android Build Environment
           if [[ -n "${CLANGBIN:-}" ]]; then
             export PATH="${CLANGBIN}:${PATH}"
           fi
         fi
 
-        # ---------------------------------------------------------------------
         # Reproducibility Metadata
-        # ---------------------------------------------------------------------
         # Physical Kernel Source Root
         # Resolved For Reproducible Compiler Prefix Mapping
         ROOTREALPATH="$(realpath "${WORKSPACEDIR:-}")" ||
           fallback "realpathfailed"
         ROOTREALPATH="${ROOTREALPATH%/}"
-
         # Read Git Metadata (Falls Back to Safe Defaults Outside a Git Tree)
         COMMITDATE="$(
           git log -1 \
@@ -274,26 +243,25 @@ runs:
             2>/dev/null ||
           date -u '+%Y-%m-%d %H:%M:%S'
         )"
+
         COMMITHASH="$(
           git rev-parse --short=8 HEAD 2>/dev/null ||
           echo unknown
         )"
+ 
         COMMITSUBJECT="$(
           git log -1 --format=%s 2>/dev/null ||
           echo unknown
         )"
+ 
         echo "└─ 📝 Commit Hash    : ${COMMITHASH}"
         echo "└─ 📝 Commit Date    : ${COMMITDATE}"
         echo "└─ 📝 Commit Subject : ${COMMITSUBJECT}"
-
-        # ---------------------------------------------------------------------
         # Compiler Flags
-        # ---------------------------------------------------------------------
         # Configure Compiler Path Mapping (Strips Absolute Build Paths)
         MAP="-fdebug-prefix-map=${ROOTREALPATH}=."
         MPMAP="-fmacro-prefix-map=${ROOTREALPATH}=."
         FPMAP="-ffile-prefix-map=${ROOTREALPATH}=."
-
         # Common Optimization and Reproducibility Flags
         KCFLAGS=(
           "$MAP"
@@ -308,11 +276,9 @@ runs:
 
         # Initialize Actual LLVM Machine Learning Guided Optimization (MLGO) Status
         MLGOENABLED=false
-
         # Enable LLVM Machine Learning Guided Optimization (MLGO) When Requested
         if [[ "${ENABLEMLGO:-false}" == "true" ]]; then
           echo "└─ 🧠 [Check] LLVM MLGO : Checking Compiler Support..."
-
           # Check Whether Selected Clang was Built with MLGO Support
           if [[ "$CLANGVERSION" == *"+mlgo"* ]]; then
             echo "└─ 🧠 [Info] Clang MLGO Support : Detected"
@@ -320,7 +286,7 @@ runs:
             echo "└─ ⚠️ [Warn] Clang MLGO Support : Not Reported"
           fi
 
-          # Verify Register Allocation Advisor Support By Compiling a Tiny Probe
+          # Verify Register Allocation Advisor Support by Compiling a Tiny Probe
           if printf 'int g(int a){return a+1;} int f(int a){return g(a)*2;}\n' |
             "$CLANGFULLPATH" \
               --target=aarch64-linux-gnu \
@@ -334,16 +300,15 @@ runs:
           else
             echo "└─ ⚠️ [Warn] LLVM MLGO Advisor : Unsupported by Selected Clang"
           fi
+    
         else
           echo "└─ 🧠 [Info] LLVM MLGO : Disabled"
         fi
 
         # Export Actual MLGO Status (Last Value Written Wins)
         echo "mlgoenabled=$MLGOENABLED" >> "$GITHUB_OUTPUT"
-
         # Apply Macro Prefix Mapping To Preprocessor Flags
         KCPPFLAGS="$MPMAP"
-
         # Qualcomm Oryon CPU Targeting
         KCFLAGSEXTRA=()
         case "$CPU" in
@@ -373,14 +338,10 @@ runs:
 
         # Append Extra Flags Without Replacing Existing Flags
         KCFLAGS+=("${KCFLAGSEXTRA[@]}")
-
         # Convert KCFLAGS Array to Make-Compatible String
         KCFLAGSSTRING="${KCFLAGS[*]}"
-
-        # ---------------------------------------------------------------------
         # CCache Compiler Wrappers
-        # ---------------------------------------------------------------------
-        # Wrap The Exact Selected Clang So Cache Keys Match The Real Compiler
+        # Wrap Exact Selected Clang so Cache Keys Match Real Compiler
         REALCLANGBIN="${CLANGFULLPATH}"
         CLANGXXBIN="$(dirname "$REALCLANGBIN")/clang++"
         if [[ ! -x "$CLANGXXBIN" ]]; then
@@ -403,14 +364,12 @@ runs:
           'exec ccache "'"${CLANGXXBIN}"'" "$@"' \
           > "$CCACHECXXWRAPPER"
         chmod +x "$CCACHEWRAPPER" "$CCACHECXXWRAPPER"
-
         echo "└─ 🎉 [Info] CCache Compiler Wrappers Created"
         echo "└─ 📦 [Info] C Wrapper   : ${CCACHEWRAPPER}"
         echo "└─ 📦 [Info] C++ Wrapper : ${CCACHECXXWRAPPER}"
         echo "└─ 📦 [Info] Clang       : ${REALCLANGBIN}"
         echo "└─ 📦 [Info] Clang++     : ${CLANGXXBIN}"
-
-        # Display Compiler Cache Diagnostics (Collapsed In The Log)
+        # Display Compiler Cache Diagnostics (Collapsed in Log)
         group "📊 Compiler Cache Diagnostics"
         CCACHEVERSION="$(ccache --version)"
         echo "└─ 📊 [Info] Version : ${CCACHEVERSION%%$'\n'*}"
@@ -424,13 +383,10 @@ runs:
         ccache -s || true
         endgroup
 
-        # Zero Statistics So Final Numbers Describe This Build Only
-        # (Cached Objects Are Kept, Only Counters Are Reset)
+        # Zero Statistics so Final Numbers Describe the Build Only
+        # (Cached Objects are Kept, Only Counters are Reset)
         ccache -z >/dev/null 2>&1 || true
-
-        # ---------------------------------------------------------------------
         # ThinLTO Linker Cache (5.x Kernels Only)
-        # ---------------------------------------------------------------------
         LDLLDWRAPPER=""
         if [[ "${BUILDCCACHE:-Disabled}" != "Disabled" ]] &&
            [[ "$KERNELVERSION" == 5.* ]]
@@ -457,13 +413,12 @@ runs:
             echo "└─ 💾 [Info] Limit   : 3GiB"
             echo "└─ ⚙️ [Info] Jobs    : ${JOBS}"
           fi
+   
         else
           echo "└─ 📊 [Info] ThinLTO Linker Cache : Disabled"
         fi
 
-        # ---------------------------------------------------------------------
         # Make Arguments
-        # ---------------------------------------------------------------------
         # Prepare Common Kernel Build Arguments
         MAKE_ARGS=(
           LLVM=1
@@ -493,6 +448,7 @@ runs:
             RUSTC="$RUSTCPATH"
             BINDGEN="$BINDGEN"
           )
+   
           echo "└─ 🦀 [Info] Rust Compiler : Enabled"
           echo "└─ 📦 [Info] Rustc         : $RUSTCPATH"
           echo "└─ 📦 [Info] Bindgen       : $BINDGEN"
@@ -515,9 +471,7 @@ runs:
           echo "└─ 🧩 [Info] Fake Configuration Override : Enabled"
         fi
 
-        # ---------------------------------------------------------------------
         # Kernel Configuration
-        # ---------------------------------------------------------------------
         # Generate Initial GKI Configuration
         echo "└─ 🚀 [Info] Running GKI Default Configuration"
         if ! make O="$OUTDIR" "${MAKE_ARGS[@]}" gki_defconfig; then
@@ -525,7 +479,7 @@ runs:
           fallback "gkidefconfigfailed"
         fi
 
-        # Locate scripts/config In Common Standard Locations
+        # Locate Scripts / Configuration in Common Standard Locations
         CONFIGTOOL=""
         for path in \
           ../scripts/config \
@@ -536,6 +490,7 @@ runs:
             CONFIGTOOL="$path"
             break
           fi
+   
         done
 
         # Search Source Tree When No Standard Path Exists
@@ -554,8 +509,8 @@ runs:
           echo "└─ ⚠️ [Warn] Scripts / Configuration Tool Not Found"
           fallback "missingconfigtool"
         fi
-        echo "└─ 🧰 [Info] Configuration Tool : $CONFIGTOOL"
 
+        echo "└─ 🧰 [Info] Configuration Tool : $CONFIGTOOL"
         # Configure ThinLTO For Supported 5.x Kernels
         echo "🧾 Configuring Link Time Optimization (LTO) For Kernel $KERNELVERSION"
         if [[ ! -s "$OUTDIR/.config" ]]; then
@@ -585,7 +540,7 @@ runs:
         fi
 
         # Disable Unneeded KUnit Test Configurations
-        # Only Symbols Present In The Generated Config Are Touched
+        # Only Symbols Present in the Generated Config are Touched
         echo "└─ 🧪 [Info] Disabling Unneeded KUnit Test Configurations"
         configdisablelists=(
           CONFIG_REGMAP_KUNIT
@@ -600,14 +555,16 @@ runs:
           CONFIG_EXT4_KUNIT_TESTS
           CONFIG_FAT_KUNIT_TEST
         )
+ 
         for configsymbol in "${configdisablelists[@]}"; do
-          # scripts/config Never Fails For Unknown Symbols, So Check First
+          # Scripts / Configuration Never Fails For Unknown Symbols, so Check First
           if grep -Eq "^(${configsymbol}=|# ${configsymbol} is not set)" "$OUTDIR/.config"; then
             "$CONFIGTOOL" --file "$OUTDIR/.config" -d "$configsymbol"
             echo "└─ [Info] Disabled      : $configsymbol"
           else
             echo "└─ [Info] Not Available : $configsymbol"
           fi
+ 
         done
 
         # Generate Final Kernel Configuration (Resolves New Dependencies)
@@ -618,7 +575,7 @@ runs:
         fi
 
         # Verify Required KernelSU Configuration
-        # Skipped When SUSFS is Disabled (-N or 0) or For SukiSU-Nova-Main
+        # Skipped When SuSFS is Disabled (-N or 0) or For SukiSU-Nova-Main
         if [[ ! "$SUSFS" =~ ^-[0-9]+$ && "$SUSFS" != "0" && "$ROOTBRANCHSOURCE" != "SukiSU-Nova-Main" ]]; then
           echo "└─ 🔐 [Info] Verifying Required KernelSU Configuration"
           for configsymbol in CONFIG_KSU_SUSFS; do
@@ -628,41 +585,35 @@ runs:
               echo "└─ ⚠️ [Warn] Required KernelSU Option Missing After Old Default Configuration : $configsymbol"
               fallback "ksuconfigmissing"
             fi
+   
           done
+ 
         fi
 
-        # ---------------------------------------------------------------------
         # Compile
-        # ---------------------------------------------------------------------
         # Display Available System Resources
         echo "└─ 💻 [Info] CPU Threads : ${JOBS}"
         free -h || true
         echo "└─ 🚀 [Info] Compiling Kernel with ${JOBS} Threads"
-
-        # Compile Kernel (Log Is Grouped For Readability)
+        # Compile Kernel (Log is Grouped For Readability)
         group "🔨 Kernel Compilation"
         if ! make -j"${JOBS}" O="$OUTDIR" "${MAKE_ARGS[@]}"; then
           echo "└─ ⚠️ [Warn] Kernel Compilation Failed"
           fallback "compilefailed"
         fi
+ 
         endgroup
-
-        # ---------------------------------------------------------------------
         # Cache Statistics
-        # ---------------------------------------------------------------------
         # Capture Final CCache Statistics After Kernel Compilation
         echo "└─ 📊 [Info] Final Compiler Cache Statistics"
         CCACHESTATS="$(ccache -s 2>&1 || true)"
         echo "$CCACHESTATS"
-
         # Extract Cache Hits and Misses (First Match Only)
         CACHEHITS="$(printf '%s\n' "$CCACHESTATS" | awk '/^[[:space:]]*Hits:/ {print $2; exit}')"
         CACHEMISSES="$(printf '%s\n' "$CCACHESTATS" | awk '/^[[:space:]]*Misses:/ {print $2; exit}')"
-
         # Normalize Missing Statistics
         CACHEHITS="${CACHEHITS:-0}"
         CACHEMISSES="${CACHEMISSES:-0}"
-
         # Calculate Cache Requests and Hit Rate
         CACHEREQUESTS=$((CACHEHITS + CACHEMISSES))
         if (( CACHEREQUESTS > 0 )); then
@@ -685,19 +636,16 @@ runs:
         echo "└─ 📊 [Info] CCache Misses   : $CACHEMISSES"
         echo "└─ 📊 [Info] CCache Requests : $CACHEREQUESTS"
         echo "└─ 📊 [Info] CCache Hit Rate : ${HITRATE}%"
-
-        # ---------------------------------------------------------------------
         # Result
-        # ---------------------------------------------------------------------
         # Calculate Fast Build Duration
         FASTBUILDTIME=$(( $(date +%s) - FASTBUILDSTART ))
         {
           echo "fastbuildtime=$FASTBUILDTIME"
           echo "fastbuildstatus=success"
         } >> "$GITHUB_OUTPUT"
-        echo "└─ ⏱️ [Info] Build Time : ${FASTBUILDTIME}s"
 
-        # Helper To Pull One Value Out Of The ccache Statistics Text
+        echo "└─ ⏱️ [Info] Build Time : ${FASTBUILDTIME}s"
+        # Helper to Pull One Value Out of the ccache Statistics Text
         ccachestat() {
           printf '%s\n' "$CCACHESTATS" | sed -n "$1" | sed -n '1p'
         }
@@ -724,9 +672,7 @@ runs:
         } >> "$GITHUB_STEP_SUMMARY"
         echo "└─ 🎉 [Success] Build Complete"
 
-    # -------------------------------------------------------------------------
     # Cleanup Failed Kernel Build Outputs and Temporary Files
-    # -------------------------------------------------------------------------
     - name: 🧹 Cleanup Failed Build
       # Run Cleanup Only When Kernel Build or Another Previous Step Fails
       if: ${{ failure() }}
@@ -740,24 +686,21 @@ runs:
       run: |
         # Disable Strict Error Handling For Best-Effort Cleanup
         set +e
-
-        # Refuse To Run With Empty Paths (Prevents Accidental rm -rf On "/out")
+        # Refuse to Run with Empty Paths (Prevents Accidental Deletion)
         if [[ -z "${WORKDIR:-}" || -z "${KERNELPLATFORM:-}" || -z "${WORKSPACEDIR:-}" ]]; then
-          echo "└─ ⚠️ [Warn] Required Paths Are Not Set, Skipping Cleanup"
+          echo "└─ ⚠️ [Warn] Required Paths are Not Set, Skipping Cleanup"
           exit 0
         fi
 
         # Define Cleanup Paths
         OUTPUT="${WORKDIR}/output"
         ANYKERNEL="${WORKSPACEDIR}/AnyKernel3"
-
         # Display Failed Build Cleanup Information
         echo "------------------------------"
         echo "└─ 🧹 [Info] Build Failure Cleanup"
         echo "------------------------------"
         echo "└─ 📂 [Info] Workspace       : ${WORKDIR}"
         echo "└─ 📂 [Info] Kernel Platform : ${KERNELPLATFORM}"
-
         # Remove Failed Kernel Build Outputs and Temporary Directories
         echo "└─ 🧹 [Info] Removing Failed Kernel Build Outputs..."
         rm -rf \
@@ -769,7 +712,6 @@ runs:
           "${OUTPUT}" \
           "${ANYKERNEL}"
         echo "└─ 👌 [Info] Kernel Build Outputs Removed"
-
         # Remove Temporary Compiler and Build Files
         echo "└─ 🧹 [Info] Removing Temporary Compiler / Build Files..."
         find "${WORKDIR}" \
@@ -781,7 +723,6 @@ runs:
             -o -name '*.orig' \
           \) \
           -delete 2>/dev/null || true
-
         # Remove Temporary Build Directories and Python Cache
         find "${WORKDIR}" \
           -type d \
@@ -792,7 +733,6 @@ runs:
           -prune \
           -exec rm -rf {} + 2>/dev/null || true
         echo "└─ 👌 [Info] Temporary Files Removed"
-
         # Preserve CCache For Subsequent Kernel Builds
         echo "└─ 💾 [Info] Preserving Compiler Cache :"
         if [[ -n "${CCACHE_DIR:-}" && -d "${CCACHE_DIR}" ]]; then
@@ -804,6 +744,5 @@ runs:
 
         # Synchronize Pending File System Operations
         sync
-
         # Report Completed Failure Cleanup
         echo "└─ 🧹 [Info] Failed Build Cleanup Complete"
