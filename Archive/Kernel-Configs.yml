@@ -76,7 +76,7 @@ runs:
         NETFILTER: ${{ inputs.NETFILTER }}
         LINUXCNTSYNC: ${{ inputs.LINUXCNTSYNC }}
         NOMOUNT: ${{ inputs.NOMOUNT }}
-        # --- Kernel and toolchain details from the environment ---
+        # Kernel and Toolchain Details From Environment
         ANDROIDVERSION: ${{ env.ANDROIDVERSION }}
         KERNELVERSION: ${{ env.KERNELVERSION }}
         ENABLERUSTC: ${{ env.ENABLERUSTC }}                # 'True' When a Suitable RUSTC was Detected
@@ -90,6 +90,7 @@ runs:
           echo "└─ [Warn] ⚠️ Default Configuration Not Found : $DEFCONFIG"
           exit 1
         }
+  
         # Derived Variables and Inputs
         # GKI is Generic Kernel Image Label
         GKI="${ANDROIDVERSION}-${KERNELVERSION}"
@@ -97,10 +98,10 @@ runs:
         # Collects Option Names that must Appear Disabled in Embedded Kernel Configuration
         declare -a HIDECONFIGS=()
 
-        # SETCONFIG "CONFIG_FOO=value"
-        # Sets an Option in the Default Configuration :
+        # SETCONFIG 'CONFIG KSU=<Value>'
+        # Sets an Option in Default Configuration :
         #   - If Key Exists as 'CONFIG KSU...' or 'CONFIG KSU is Not Set', that Line is Replaced
-        #   - Otherwise Entry is Appended to End of the File
+        #   - Otherwise Entry is Appended to End of File
         # Matching on Key (with Equals Sign) Prevents CONFIG KSU From
         # Accidentally Matching a Longer Option such as CONFIG KSU
         SETCONFIG() {
@@ -108,7 +109,7 @@ runs:
           local key="${value%%=*}"
           if grep -qF "${key}=" "$DEFCONFIG" ||
              grep -qF "# ${key} is not set" "$DEFCONFIG"; then
-            # Value is Passed via Environment so AWK doesn't Misinterpret Special Characters
+            # Value is Passed via Environment so AWK doesn't Mis-Interpret Special Characters
             VALUE="$value" awk -v key="$key" '
               $0 == "# " key " is not set" || index($0, key "=") == 1 {
                 print ENVIRON["VALUE"]
@@ -125,8 +126,8 @@ runs:
 
         # HIDECONFIG 'CONFIG KSU=<Value>'
         # Same as SETCONFIG, but also Records Option so FAKECONFIG can Make it
-        # Appear as "Not Set" in Configuration Embedded in Kernel Configuration.gz
-        # Option is still Really Enabled in the Build
+        # Appear as 'Not Set' in Configuration Embedded in Kernel Configuration
+        # Option is Still Really Enabled in the Build
         HIDECONFIG() {
           local value="$1"
           local key="${value%%=*}"
@@ -137,13 +138,13 @@ runs:
         # FAKECONFIG
         # Runs on Script Exit (See Trap Below) If Any Options were Hidden, it :
         #   1. Appends a Rule to the Kernel Makefile (only Once) that Rewrites
-        #      'CONFIG...' to "# CONFIG is Not Set" When Generating Configuration Data
+        #      'CONFIG KSU...' to '# CONFIG KSU is Not Set' When Generating Configuration Data
         #   2. Exports CONFIG FAKE DISABLE (Space-Separated List) to Later Workflow Steps
         FAKECONFIG() {
           # Nothing was Hidden, so Leave Makefile Untouched
           [[ ${#HIDECONFIGS[@]} -eq 0 ]] && return 0
           local marker="# --- Fake Config Injector ---"
-          # Marker makes this Idempotent Across Repeated Runs
+          # Marker Makes this Idempotent Across Repeated Runs
           if ! grep -qF "$marker" "$MAKEFILE"; then
             {
               printf '\n%s\n' "$marker"
@@ -164,7 +165,7 @@ runs:
         trap 'FAKECONFIG' EXIT
 
         # Root Engine
-        # Enable KSU Configuration For All Root Engine Sources
+        # Enable KernelSU Configuration For All Supported Root Engine Sources
         SETCONFIG "CONFIG_KSU=y"
 
         # Configure BakaSU (Formerly ReSukiSU) Options
