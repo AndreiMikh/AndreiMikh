@@ -835,7 +835,7 @@ runs:
           -delete || true
         if [[ "$RELEASEREPOSITORY" == "Baka-SU/BakaSU" ]]; then
           echo "└─ [Info] ℹ️ ReSukiSU (BakaSU) Repository Detected"
-          echo "└─ [Info] 🔍 Filtering Standard ARM64-v8a Release APK..."
+          echo "└─ [Info] 🔍 Filtering Standard ARM64-V8A Release APK..."
           find "$MANAGERAPKDIR" \
             -type f \
             -name "*.apk" \
