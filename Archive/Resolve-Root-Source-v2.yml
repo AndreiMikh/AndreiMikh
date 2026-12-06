@@ -93,10 +93,10 @@ runs:
         # Self-Hosted Git Repositories : Written as Full URL (Queried with Gitea REST API v1)
         # GH Token is Never Sent to a Self-Hosted Server
         # Every Helper Below Takes the Repository First, so Callers Never Need
-        # to Care Which Host Type They are Talking to
+        # Care Which Host Type They are Talking to
         # Return Success When Repository is a Full URL (Self-Hosted)
         isselfhosted() { [[ "${1:-}" =~ ^https?://. ]]; }
-        # Convert a Repository URL Into its Gitea API Base
+        # Convert a Repository URL into its Gitea API Base
         giteaapi() {
           local url="${1%/}"
           # Split URL Into Scheme, Host (With Port) and Owner / Repository Slug
@@ -104,7 +104,7 @@ runs:
           local rest="${url#*://}"
           local host="${rest%%/*}"
           local slug="${rest#*/}"
-          # Gitea API Expects the Slug Without a Trailing '.git'
+          # Gitea API Expects the Slug Without a Trailing 'Git'
           slug="${slug%.git}"
           echo "${scheme}://${host}/api/v1/repos/${slug}"
         }
@@ -145,8 +145,8 @@ runs:
           fi
         }
 
-        # Resolve a Full (or Short) Commit SHA Into its Full SHA
-        # Fails When the Commit Does Not Exist in Repository
+        # Resolve a Full (or Short) Commit SHA into its Full SHA
+        # Fails When Commit Does Not Exist in Repository
         repocommitsha() {
           local repo="$1" commit="$2"
           if isselfhosted "$repo"; then
@@ -270,7 +270,7 @@ runs:
         # Engine-Specific Setup Argument (Empty = Setup Script Default)
         BRANCHPATH=""
         # Name of Manager Artifact Uploaded by Upstream CI
-        # SukiSU-Nova : 'repack-manager' Job of 'ci.yml' Uploads 'sukisu-manager'
+        # SukiSU-Nova : 'repack-manager' Job of 'CI Workflow' Uploads 'SukiSU-Manager'
         #               (Job Called 'manager' is Only a Job Name, Not an Artifact)
         MANAGERARTIFACT=""
         # Setup / Source Repository Used For Cloning or Preparing Manager
@@ -288,31 +288,37 @@ runs:
             BRANCHPATH=""
             MANAGERARTIFACT="Manager-release"
             ;;
+    
           SukiSU-Nova-Main)
             MANAGERBRANCH="main"
             BRANCHPATH="main"
             MANAGERARTIFACT="sukisu-manager"
             ;;
+    
           SukiSU-Nova-Builtin)
             MANAGERBRANCH="main"
             BRANCHPATH="builtin"
             MANAGERARTIFACT="sukisu-manager"
             ;;
+    
           KernelSU-Next-Dev-SUSFS)
             MANAGERBRANCH="dev"
             BRANCHPATH="dev-susfs"
             MANAGERARTIFACT="manager"
             ;;
+    
           KernelSU-Main)
             MANAGERBRANCH="main"
             BRANCHPATH=""
             MANAGERARTIFACT="manager"
             ;;
+   
           *)
             # Reject Any Root Source That is Not Explicitly Supported
             echo "└─ [Warn] ⚠️ Unsupported Root Source : $ROOTBRANCHSOURCE"
             exit 1
             ;;
+   
         esac
 
         # Step 2 : Map Selected Root Engine to its Repositories
@@ -327,6 +333,7 @@ runs:
             RELEASEREPO="$VERSIONREPO"
             RELEASEBRANCH="$MANAGERBRANCH"
             ;;
+   
           KernelSU-Next)
             # Source Comes From a Fork, Version / Tags Come From Upstream
             KSUREPO="pershoot/KernelSU-Next"
@@ -334,23 +341,27 @@ runs:
             RELEASEREPO="$VERSIONREPO"
             RELEASEBRANCH="$MANAGERBRANCH"
             ;;
+   
           BakaSU)
             KSUREPO="Baka-SU/BakaSU"
             VERSIONREPO="Baka-SU/BakaSU"
             RELEASEREPO="$VERSIONREPO"
             RELEASEBRANCH="$MANAGERBRANCH"
             ;;
+   
           KernelSU)
             KSUREPO="tiann/KernelSU"
             VERSIONREPO="tiann/KernelSU"
             RELEASEREPO="$VERSIONREPO"
             RELEASEBRANCH="$MANAGERBRANCH"
             ;;
+   
           *)
             # Reject Any Root Engine That is Not Explicitly Supported
             echo "└─ [Warn] ⚠️ Unsupported Root Engine : $ROOTENGINE"
             exit 1
             ;;
+  
         esac
 
         # Step 3 : Resolve Branch Commits are Taken From
@@ -396,25 +407,30 @@ runs:
             VERSIONOFFSET="30996"
             VERSIONBRANCH="$ROOTSOURCEBRANCH"
             ;;
+   
           BakaSU)
             VERSIONOFFSET="30700"
             VERSIONBRANCH="$MANAGERBRANCH"
             ;;
+     
           KernelSU-Next)
             VERSIONOFFSET="30000"
             VERSIONBRANCH="$ROOTSOURCEBRANCH"
-            # Count Commits On Upstream Manager Branch, Not on Fork
+            # Count Commits on Upstream Manager Branch, Not on Fork
             VERSIONCOUNTREPO="KernelSU-Next/KernelSU-Next"
             VERSIONCOUNTREF="$MANAGERBRANCH"
             ;;
+    
           KernelSU)
             VERSIONOFFSET="30000"
             VERSIONBRANCH="$MANAGERBRANCH"
             ;;
+    
           *)
             echo "└─ [Warn] ⚠️ Unsupported Root Engine : $ROOTENGINE"
             exit 1
             ;;
+  
         esac
 
         # Offset Must be a Plain Number Since it is Used in Shell Arithmetic
@@ -520,6 +536,7 @@ runs:
               exit 1
             fi
             ;;
+      
           branch)
             # Named Branch : Use its Latest Commit
             echo "└─ [Info] 🌿 Using Latest Commit From Requested Branch : $ROOTCOMMIT"
@@ -530,6 +547,7 @@ runs:
               exit 1
             }
             ;;
+     
           *)
             # No Input : Use Latest Commit of Selected Root Source Branch
             echo "└─ [Info] 🌿 Using Latest Commit From Branch : $ROOTSOURCEBRANCH"
@@ -540,6 +558,7 @@ runs:
               exit 1
             }
             ;;
+    
         esac
 
         # Final Safety Check: Later Steps Require a Full 40 Character SHA
@@ -692,6 +711,7 @@ runs:
           echo "managertag=$MANAGERTAG"
           echo "ksuversion=$KSUVERSION"
         } >> "$GITHUB_OUTPUT"
+  
         echo "└─ [Info] 📦 Engine              : $ROOTENGINE"
         echo "└─ [Info] 📂 Repository          : $KSUREPO"
         echo "└─ [Info] 🌿 Branch              : $MANAGERBRANCH"
