@@ -1,58 +1,47 @@
-# =============================================================================
 # AnyKernel3 + KernelPatch Composite Action
-# -----------------------------------------------------------------------------
-# What this action does (in order):
-#   1. Clones AnyKernel3 and writes your kernel identification string into it.
-#   2. Validates the compiled kernel Image and copies it into AnyKernel3.
-#   3. Optionally patches that Image with KernelPatch:
-#        KPN -> KernelPatch-Next (kptools-linux + kpimg-linux)
-#        KPM -> SukiSU patch_linux
-#        N/A -> skip patching
-#
-# Required environment variables (set by the calling workflow):
-#   WORKSPACEDIR  - Folder holding AnyKernel3 / SukiSU_patch checkouts
-#   WORKDIR       - Scratch folder for temporary patch tools
-#   OUTDIR        - Kernel build output folder (contains arch/arm64/boot/Image)
-#   KERNELVERSION - Kernel major.minor (e.g. 6.1)
-#   SUBLEVEL      - Kernel sublevel (e.g. 75)
-# =============================================================================
+# What this Action does (in Order) :
+#   1. Clones AnyKernel3 and Writes Kernel Identification String into it
+#   2. Validates Compiled Kernel Image and Copies it into AnyKernel3
+#   3. Optionally Patches that Image with KernelPatch :
+#        KPN  -> KernelPatch-Next (KPTools-Linux + KPImg-Linux)
+#        KPM  -> SukiSU Patch-Linux
+#        None -> Skip Patching
+# Required Environment Variables (Set by the Calling Workflow) :
+#   WORKSPACEDIR  - Folder Holding AnyKernel3 / SukiSU-Nova Patch Checkouts
+#   WORKDIR       - Scratch Folder For Temporary Patch Tools
+#   OUTDIR        - Kernel Build Output Folder
+#   KERNELVERSION - Kernel Major Minor
+#   SUBLEVEL      - Kernel Sublevel
 name: 🧩 AnyKernel3 and KernelPatch Configuration
 description: Clone and Configure AnyKernel3, Apply KernelPatch (KPN or KPM) and Prepare Final Image
-
-# -----------------------------------------------------------------------------
-# INPUTS
-# -----------------------------------------------------------------------------
 inputs:
-  # --- Build identity ---------------------------------------------------------
+  # Build Identity
   ROOTENGINE:
-    description: Kernel root engine
+    description: Root Engine
     required: true
   FILE:
-    description: Kernel Manifest Configuration File (device name)
+    description: Kernel Manifest Configuration File (Device Name)
     required: true
-
-  # --- Patch selection --------------------------------------------------------
-  # Accepted values:
-  #   KPN = KernelPatch-Next
-  #   KPM = SukiSU patch_linux
-  #   N/A = do not patch the Image
+ # Patch Selection
+ # Accepted Values :
+  #   KPN  = KernelPatch-Next
+  #   KPM  = SukiSU-Nova Patch-Linux
+  #   None = Do Not Patch Image
   KERNELPATCH:
-    description: KernelPatch variant (KPN, KPM or N/A)
+    description: KernelPatch Variant (KPN, KPM or None)
     required: true
     default: KPN
-  # Optional: pin a specific KernelPatch-Next release instead of "latest".
+  # Optional: Pin a Specific KernelPatch-Next Release Instead of 'Latest'
   KPNTAG:
-    description: Pin KernelPatch-Next release tag (empty = latest)
+    description: Pin KernelPatch-Next released ftag (empty = latest)
     required: false
     default: ""
-  # Optional: where patch_linux lives (only used when KERNELPATCH = KPM).
-  # Empty = WORKSPACEDIR/SukiSU_patch/kpm
+  # Optional: Where Patch-Linux Lives (Only Used When KERNELPATCH = KPM)
   KPMDIR:
     description: Folder containing patch_linux for KPM
     required: false
     default: ""
-
-  # --- Root engine / manager info (only used for the kernel string) -----------
+  # Root Engine / Manager Info (Only Used For Kernel String)
   KSUVERSION:
     description: Root Engine Version
     required: false
@@ -61,8 +50,7 @@ inputs:
     description: Root Engine Manager Tag
     required: false
     default: ""
-
-  # --- SuSFS info (only used for the kernel string) ---------------------------
+  # SuSFS Info (Only Used For Kernel String)
   SUSFSCOMMIT:
     description: Active SuSFS Commit
     required: false
@@ -71,16 +59,11 @@ inputs:
     description: Active SuSFS Version
     required: false
     default: ""
-
-  # --- Fallback source for KPN tools ------------------------------------------
+  # Fallback Source For KPN Tools
   GITHUB_REF_NAME:
-    description: Branch name used for KernelPatch-Next fallback downloads
+    description: Branch Name Used For KernelPatch-Next Fallback Downloads
     required: false
     default: main
-
-# -----------------------------------------------------------------------------
-# STEPS
-# -----------------------------------------------------------------------------
 runs:
   using: composite
   steps:
