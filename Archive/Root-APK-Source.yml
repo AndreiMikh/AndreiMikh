@@ -4,8 +4,8 @@
 #   Root Engine, Using Whatever Host Engine's Release Repository Lives on
 # Supports Two Host Types :
 #   - Self-Hosted Forgejo / Gitea (SukiSU-Nova)
-#       Primary  : APK is Taken From Actions Runs  (<repo>/actions/runs/<N>)
-#                  Newest Successful Run With a 'manager' Artifact is Found Automatically
+#       Primary  : APK is Taken From Actions Runs  (<Repository> / Actions / Runs / <N>)
+#                  Newest Successful Run With a 'Manager' Artifact is Found Automatically
 #       Fallback : Release Assets (Gitea REST API v1)
 #       Unauthenticated, GH Token is Never Sent to Self-Hosted Server
 #   - GitHub (KernelSU-Next, BakaSU, KernelSU)
@@ -81,7 +81,7 @@ runs:
         # (Same Convention as Root Source Resolver)
         # Return Success When Repository is a Full URL (Self-Hosted)
         isselfhosted() { [[ "${1:-}" =~ ^https?://. ]]; }
-        # Convert a Repository URL Into its Forgejo / Gitea API Base
+        # Convert a Repository URL into its Forgejo / Gitea API Base
         giteaapi() {
           local url="${1%/}"
           # Split URL Into Scheme, Host (with Port) and Owner / Repository Slug
@@ -153,8 +153,8 @@ runs:
           echo "└─ [Info] 🔖 Requested Commit : $ROOTCOMMIT"
 
           # Step A : Collect Candidate Run Indexes (Newest First)
-          #   A1 : REST API (Gitea 1.24+ / Forgejo 10+), Also Gives head_sha
-          #   A2 : Scrape /actions Page For '/actions/runs/<N>' Links
+          #   A1 : REST API (Gitea 1.24+ / Forgejo 10+), Also Gives Head SHA
+          #   A2 : Scrape / Actions Page For '/ Actions / Runs /<N>' Links
           # Each Line Is : "<run index> <head_sha or ->"
           CANDIDATES=""
           APIRUNS="$(giteaget "${SELFAPI}/actions/runs?status=success&limit=50" 2>/dev/null || true)"
@@ -179,7 +179,9 @@ runs:
               html="$(giteaget "${SELFWEB}/actions?page=${page}" 2>/dev/null || true)"
               [[ -n "$html" ]] || break
               grep -oE '/actions/runs/[0-9]+' <<< "$html" | grep -oE '[0-9]+$' >> "$SCRAPED" || true
+  
             done
+    
             CANDIDATES="$(sort -rnu "$SCRAPED" | head -n 40 | sed 's/$/ -/' || true)"
             rm -f "$SCRAPED"
           fi
@@ -211,6 +213,7 @@ runs:
                 | .name
               ' <<< "${ARTJSON:-}" 2>/dev/null || true
             )"
+    
             if [[ -n "$names" ]]; then
               selectedrun="$runidx"
               ARTNAMES="$names"
@@ -218,12 +221,14 @@ runs:
               if [[ "${runsha:-"-"}" != "-" ]]; then
                 echo "└─ [Info] 🔖 Run Commit   : ${runsha:0:7}"
               fi
+     
               break
             fi
+   
             echo "└─ [Skip] ♻️ No Manager Artifact"
           done <<< "$CANDIDATES"
 
-          # Step C : Download and Extract Manager Artifact(s)
+          # Step C : Download and Extract Manager Artifacts
           if [[ -n "$ARTNAMES" ]]; then
             i=0
             while read -r artname; do
@@ -241,22 +246,25 @@ runs:
                 rm -f "$zipfile"
                 continue
               fi
+      
               # Reject Corrupted Downloads Before Extracting
               if ! unzip -t "$zipfile" >/dev/null 2>&1; then
                 echo "└─ [Warn] ⚠️ Invalid or Corrupted Artifact, Skipping"
                 rm -f "$zipfile"
                 continue
               fi
+   
               echo "└─ [Info] 📦 Extracting Manager Artifact #$i"
               if ! unzip -o "$zipfile" -d "$MANAGERAPKDIR" >/dev/null 2>&1; then
                 echo "└─ [Warn] ⚠️ Artifact Extraction Failed, Skipping"
               fi
+   
               # Zip is No Longer Needed Once Extracted
               rm -f "$zipfile"
             done <<< "$ARTNAMES"
           fi
 
-          # Step D : Fallback To Release Assets Only When Runs Gave No APK
+          # Step D : Fallback to Release Assets Only When Runs Gave No APK
           if ! find "$MANAGERAPKDIR" -type f -name '*.apk' | grep -q .; then
             echo "└─ [Warn] ⚠️ No APK From Actions Runs, Falling Back to Release Assets"
             selectedrun=""
@@ -272,7 +280,7 @@ runs:
               TAGENCODED="$(jq -rn --arg tag "$MANAGERTAG" '$tag | @uri')"
               RELEASEJSON="$(giteaget \
                 "${SELFAPI}/releases/tags/${TAGENCODED}" 2>/dev/null || true)"
-              # Info Only : Show Which Commit the Tag Points to
+              # Info Only : Show Which Commit Tag Points to
               TAGCOMMIT="$(giteaget "${SELFAPI}/tags/${TAGENCODED}" 2>/dev/null |
                 jq -r '.commit.sha // empty' 2>/dev/null || true)"
               if [[ -n "$TAGCOMMIT" ]]; then
@@ -283,6 +291,7 @@ runs:
                   echo "└─ [Info] ℹ️ Tag Differs From Selected Commit (Expected For Manager Releases)"
                 fi
               fi
+   
             else
               echo "└─ [Info] 🏷️ No Manager Tag Provided"
             fi
@@ -366,7 +375,8 @@ runs:
             echo "└─ [Warn] ⚠️ Failed to Fetch Workflows"
             exit 1
           }
-          # Pick Newest Active Workflow Whose Name Has Both 'Manager' and 'Build'
+   
+          # Pick Newest Active Workflow Whose Name has Both 'Manager' and 'Build'
           WORKFLOWID="$(jq -r '
             [
               .workflows[]?
@@ -451,7 +461,7 @@ runs:
 
           else
             echo "└─ [Info] 🔖 Found ${#runs[@]} Matching Manager Run(s)"
-            printf '└─ [Info] 🏁 Matching Run ID: %s\n' "${runs[@]}"
+            printf '└─ [Info] 🏁 Matching Run ID : %s\n' "${runs[@]}"
           fi
 
           # Score Runs Based on Available Artifacts
@@ -635,6 +645,7 @@ runs:
             -name "*.apk" |
           wc -l
         )"
+ 
         echo "└─ [Info] 📦 APK Count  : $APKCOUNT"
         if [[ "$APKCOUNT" -gt 0 ]]; then
           APKMANAGER="true"
@@ -658,6 +669,7 @@ runs:
           echo "selectedrun=$selectedrun"
           echo "ksuversion=$KSUVERSION"
         } >> "$GITHUB_OUTPUT"
+ 
         echo "└─ [Info] 📤 Manager APK Available  : $APKMANAGER"
         echo "└─ [Info] 📦 APK Count              : $APKCOUNT"
         echo "└─ [Info] 🏁 Selected Run / Release : $selectedrun"
