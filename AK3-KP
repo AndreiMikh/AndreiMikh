@@ -1,0 +1,348 @@
+# =============================================================================
+# AnyKernel3 + KernelPatch Composite Action
+# -----------------------------------------------------------------------------
+# What this action does (in order):
+#   1. Clones AnyKernel3 and writes your kernel identification string into it.
+#   2. Validates the compiled kernel Image and copies it into AnyKernel3.
+#   3. Optionally patches that Image with KernelPatch:
+#        KPN -> KernelPatch-Next (kptools-linux + kpimg-linux)
+#        KPM -> SukiSU patch_linux
+#        N/A -> skip patching
+#
+# Required environment variables (set by the calling workflow):
+#   WORKSPACEDIR  - Folder holding AnyKernel3 / SukiSU_patch checkouts
+#   WORKDIR       - Scratch folder for temporary patch tools
+#   OUTDIR        - Kernel build output folder (contains arch/arm64/boot/Image)
+#   KERNELVERSION - Kernel major.minor (e.g. 6.1)
+#   SUBLEVEL      - Kernel sublevel (e.g. 75)
+# =============================================================================
+name: 🧩 AnyKernel3 and KernelPatch Configuration
+description: Clone and Configure AnyKernel3, Apply KernelPatch (KPN or KPM) and Prepare Final Image
+
+# -----------------------------------------------------------------------------
+# INPUTS
+# -----------------------------------------------------------------------------
+inputs:
+  # --- Build identity ---------------------------------------------------------
+  ROOTENGINE:
+    description: Kernel root engine
+    required: true
+  FILE:
+    description: Kernel Manifest Configuration File (device name)
+    required: true
+
+  # --- Patch selection --------------------------------------------------------
+  # Accepted values:
+  #   KPN = KernelPatch-Next
+  #   KPM = SukiSU patch_linux
+  #   N/A = do not patch the Image
+  KERNELPATCH:
+    description: KernelPatch variant (KPN, KPM or N/A)
+    required: true
+    default: KPN
+  # Optional: pin a specific KernelPatch-Next release instead of "latest".
+  KPNTAG:
+    description: Pin KernelPatch-Next release tag (empty = latest)
+    required: false
+    default: ""
+  # Optional: where patch_linux lives (only used when KERNELPATCH = KPM).
+  # Empty = WORKSPACEDIR/SukiSU_patch/kpm
+  KPMDIR:
+    description: Folder containing patch_linux for KPM
+    required: false
+    default: ""
+
+  # --- Root engine / manager info (only used for the kernel string) -----------
+  KSUVERSION:
+    description: Root Engine Version
+    required: false
+    default: ""
+  MANAGERTAG:
+    description: Root Engine Manager Tag
+    required: false
+    default: ""
+
+  # --- SuSFS info (only used for the kernel string) ---------------------------
+  SUSFSCOMMIT:
+    description: Active SuSFS Commit
+    required: false
+    default: ""
+  SUSFSVERSION:
+    description: Active SuSFS Version
+    required: false
+    default: ""
+
+  # --- Fallback source for KPN tools ------------------------------------------
+  GITHUB_REF_NAME:
+    description: Branch name used for KernelPatch-Next fallback downloads
+    required: false
+    default: main
+
+# -----------------------------------------------------------------------------
+# STEPS
+# -----------------------------------------------------------------------------
+runs:
+  using: composite
+  steps:
+
+    # =========================================================================
+    # STEP 1: AnyKernel3 packaging
+    # Clone AnyKernel3, set kernel.string, validate and copy the built Image.
+    # =========================================================================
+    - name: 📦 AnyKernel3 Packaging Engine
+      shell: bash
+      env:
+        FILE: ${{ inputs.FILE }}
+        ROOTENGINE: ${{ inputs.ROOTENGINE }}
+        KERNELVERSION: ${{ env.KERNELVERSION }}
+        SUBLEVEL: ${{ env.SUBLEVEL }}
+        WORKSPACEDIR: ${{ env.WORKSPACEDIR }}
+        OUTDIR: ${{ env.OUTDIR }}
+        KSUVERSION: ${{ inputs.KSUVERSION }}
+        MANAGERTAG: ${{ inputs.MANAGERTAG }}
+        SUSFSCOMMIT: ${{ inputs.SUSFSCOMMIT }}
+        SUSFSVERSION: ${{ inputs.SUSFSVERSION }}
+      run: |
+        # Fail on any error, unset variable or failed pipe
+        set -euo pipefail
+
+        # ---- 1. Clone AnyKernel3 ---------------------------------------------
+        # NOTE: branch is "master01-1" (not "master") on your fork.
+        ANYKERNEL="${WORKSPACEDIR}/AnyKernel3"
+        echo "└─ [Info] 📂 Cloning AnyKernel3 (branch master01-1)..."
+        git clone --depth=1 --branch master01-1 --single-branch \
+          https://github.com/AndreiMikh/AnyKernel3.git "$ANYKERNEL"
+
+        cd "$ANYKERNEL"
+        echo "└─ [Info] 🌿 AnyKernel3 Branch    : $(git branch --show-current)"
+
+        # ---- 2. Show build metadata ------------------------------------------
+        echo "└─ [Info] 🔧 Configuring AnyKernel3 Kernel Name..."
+        echo "└─ [Info] 🔍 Root Engine Version  : ${KSUVERSION:-Unknown}"
+        echo "└─ [Info] 🔍 Manager Tag          : ${MANAGERTAG:-Unknown}"
+        echo "└─ [Info] 🔍 SuSFS Version        : ${SUSFSVERSION:-None}"
+        echo "└─ [Info] 🔍 SuSFS Commit         : ${SUSFSCOMMIT:-None}"
+
+        # ---- 3. Build the kernel identification string -----------------------
+        KERNELNAME="Root Configuration : ${ROOTENGINE} ${MANAGERTAG} (${KSUVERSION}) | Device : ${FILE} | SuSFS Version : ${SUSFSVERSION:-None} | SuSFS Commit : ${SUSFSCOMMIT:-None} | Kernel Base : ${KERNELVERSION}.${SUBLEVEL} | Built by Andrei"
+
+        # Escape characters that are special inside a sed replacement
+        # (backslash, ampersand and our "#" delimiter) so values can't break it.
+        KERNELNAME_ESC="$(printf '%s' "$KERNELNAME" | sed -e 's/[\\&#]/\\&/g')"
+
+        # Only touch anykernel.sh if the kernel.string= line already exists
+        if grep -q '^kernel.string=' "$ANYKERNEL/anykernel.sh"; then
+          sed -i "s#^kernel.string=.*#kernel.string=${KERNELNAME_ESC}#" "$ANYKERNEL/anykernel.sh"
+          echo "└─ [Info] 🏷️ Kernel Name : ${KERNELNAME}"
+        else
+          echo "└─ [Warn] ⚠️ Kernel String Setting Not Found, Skipping..."
+        fi
+
+        # ---- 4. Validate the compiled kernel Image ---------------------------
+        IMAGEPATH="${OUTDIR}/arch/arm64/boot/Image"
+        echo "└─ [Info] 🔎 Checking Kernel Image..."
+        if [[ ! -s "${IMAGEPATH}" ]]; then
+          echo "└─ [Error] ❌ Kernel Image Missing or Empty!"
+          echo "└─ [Info] 🧾 Expected Path : ${IMAGEPATH}"
+          exit 1
+        fi
+
+        echo "└─ [Info] 📌 Kernel Image Found : $(realpath "${IMAGEPATH}")"
+        echo "└─ [Info] 📦 Image Size         : $(ls -lh "${IMAGEPATH}" | awk '{print $5}')"
+        echo "└─ [Info] 📊 Bytes              : $(stat -c%s "${IMAGEPATH}")"
+
+        # ---- 5. Copy the Image into AnyKernel3 -------------------------------
+        echo "└─ [Info] 📦 Copying to AnyKernel3..."
+        cp -f "${IMAGEPATH}" "${ANYKERNEL}/Image"
+        echo "└─ [Result] 🎉 AnyKernel3 Packaging Completed Successfully"
+
+    # =========================================================================
+    # STEP 2: KernelPatch (KPN or KPM)
+    # Patches AnyKernel3/Image in place. Skipped when KERNELPATCH = N/A.
+    # =========================================================================
+    - name: 🧩 KernelPatch Configuration
+      if: ${{ inputs.KERNELPATCH != 'N/A' }}
+      shell: bash
+      env:
+        KERNELPATCH: ${{ inputs.KERNELPATCH }}
+        KPNTAG: ${{ inputs.KPNTAG }}
+        KPMDIR: ${{ inputs.KPMDIR }}
+        ROOTENGINE: ${{ inputs.ROOTENGINE }}
+        WORKSPACEDIR: ${{ env.WORKSPACEDIR }}
+        WORKDIR: ${{ env.WORKDIR }}
+        GITHUB_REF_NAME: ${{ inputs.GITHUB_REF_NAME }}
+      run: |
+        set -Eeuo pipefail
+
+        # ---- Paths -----------------------------------------------------------
+        ANYKERNEL="${WORKSPACEDIR}/AnyKernel3"
+        IMAGE="${ANYKERNEL}/Image"
+
+        # KPN temporary tools (downloaded into WORKDIR)
+        KPTTOOLS="${WORKDIR}/kptools-linux"
+        KPIMG="${WORKDIR}/kpimg-linux"
+        KPOUTPUT="${WORKDIR}/oImage"
+
+        # KPM: patch_linux source and the working copy placed next to Image
+        KPMDIR="${KPMDIR:-${WORKSPACEDIR}/SukiSU_patch/kpm}"
+
+        # ---- Cleanup: always remove temp tools and checksum, even on failure -
+        cleanup() {
+          local STATUS=$?
+          trap - EXIT
+          rm -f -- \
+            "$KPTTOOLS" "$KPIMG" "$KPOUTPUT" \
+            "${ANYKERNEL}/Image.sha256" \
+            "${ANYKERNEL}/oImage" \
+            "${ANYKERNEL}/patch_linux" \
+            "${ANYKERNEL}/kptools-linux" \
+            "${ANYKERNEL}/kpimg-linux" || true
+          return "$STATUS"
+        }
+        trap cleanup EXIT
+
+        echo "------------------------------"
+        echo "└─ [Info] 🧩 KernelPatch Configuration"
+        echo "└─ [Info] KernelPatch  : ${KERNELPATCH}"
+        echo "└─ [Info] Root Engine  : ${ROOTENGINE}"
+        echo "------------------------------"
+
+        # ---- Validate inputs and environment ---------------------------------
+        case "$KERNELPATCH" in
+          KPN|KPM) ;;
+          *) echo "└─ [Error] ❌ Invalid KERNELPATCH '${KERNELPATCH}' (use KPN, KPM or N/A)"; exit 1 ;;
+        esac
+
+        [[ -n "$WORKSPACEDIR" && -n "$WORKDIR" ]] || {
+          echo "└─ [Error] ❌ WORKSPACEDIR or WORKDIR is empty"; exit 1; }
+        [[ -d "$ANYKERNEL" ]] || {
+          echo "└─ [Error] ❌ AnyKernel3 directory not found : $ANYKERNEL"; exit 1; }
+        [[ -s "$IMAGE" ]] || {
+          echo "└─ [Error] ❌ Kernel Image missing or empty : $IMAGE"; exit 1; }
+        mkdir -p "$WORKDIR"
+
+        cd "$ANYKERNEL"
+        echo "└─ [Info] 📌 Kernel Image : $IMAGE"
+        ls -lh Image
+
+        # Save a checksum so we can tell afterwards whether the patch changed it
+        echo "└─ [Info] 🔐 Creating Original Image Checksum..."
+        sha256sum Image > Image.sha256
+
+        # =====================================================================
+        # Variant A: KPM (SukiSU patch_linux)
+        # patch_linux runs in the folder holding Image and writes ./oImage
+        # =====================================================================
+        if [[ "$KERNELPATCH" == "KPM" ]]; then
+          echo "└─ [Info] 🧩 Using SukiSU KPM (patch_linux)"
+          [[ -f "${KPMDIR}/patch_linux" ]] || {
+            echo "└─ [Error] ❌ patch_linux not found in : ${KPMDIR}"; exit 1; }
+
+          cp -f "${KPMDIR}/patch_linux" ./patch_linux
+          chmod +x ./patch_linux
+
+          echo "└─ [Info] ⚙️ Applying KPM..."
+          ./patch_linux
+
+        # =====================================================================
+        # Variant B: KPN (KernelPatch-Next)
+        # Tools come from the official release, with a repo fallback.
+        # =====================================================================
+        else
+          echo "└─ [Info] 🧩 Using KernelSU-Next KernelPatch-Next"
+
+          KPREPO="KernelSU-Next/KPatch-Next"
+          KPFALLBACK="https://raw.githubusercontent.com/AndreiMikh/AndreiMikh-Kernel-Lab/refs/heads/${GITHUB_REF_NAME}/patches/KPN"
+
+          # Shared curl options (retry on transient errors)
+          CURL_OPTS=(-fsSL -H "User-Agent: Mozilla/5.0" --retry 5 --retry-all-errors --retry-delay 3)
+
+          # Helper: query a GitHub releases endpoint and print the FIRST tag only.
+          # "head -n1" matters: the /releases list returns many tags.
+          get_tag() {
+            curl "${CURL_OPTS[@]}" "$1" \
+              | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' \
+              | head -n1 || true
+          }
+
+          # ---- Resolve release tag: pinned > latest > list > built-in --------
+          TAG="$KPNTAG"
+          if [[ -z "$TAG" ]]; then
+            echo "└─ [Info] 🌐 Resolving Latest KernelPatch-Next Release..."
+            TAG="$(get_tag "https://api.github.com/repos/${KPREPO}/releases/latest")"
+          fi
+          if [[ -z "$TAG" ]]; then
+            echo "└─ [Warn] ⚠️ Latest Release Lookup Failed, trying Releases List..."
+            TAG="$(get_tag "https://api.github.com/repos/${KPREPO}/releases")"
+          fi
+          if [[ -z "$TAG" ]]; then
+            echo "└─ [Warn] ⚠️ Unable to Determine Release, Using Built-in Fallback: 0.13.5-2"
+            TAG="0.13.5-2"
+          fi
+
+          BASEKPNURL="https://github.com/${KPREPO}/releases/download/${TAG}"
+          echo "└─ [Info] 📦 Repository : ${KPREPO}"
+          echo "└─ [Info] 📦 Tag        : ${TAG}"
+
+          # ---- Download helper: official release first, repo fallback second -
+          download() {
+            local NAME="$1"
+            local DEST="${WORKDIR}/${NAME}"
+            echo "└─ [Info] 📥 Downloading ${NAME}"
+            if ! curl "${CURL_OPTS[@]}" -o "$DEST" "${BASEKPNURL}/${NAME}"; then
+              echo "└─ [Warn] ⚠️ Primary Download Failed, Trying Fallback..."
+              curl "${CURL_OPTS[@]}" -o "$DEST" "${KPFALLBACK}/${NAME}"
+            fi
+            [[ -s "$DEST" ]] || { echo "└─ [Error] ❌ ${NAME} download failed"; exit 1; }
+            chmod +x "$DEST"
+            echo "└─ [Info] 📥 ${NAME} Ready"
+          }
+
+          download "kptools-linux"
+          download "kpimg-linux"
+
+          echo "└─ [Info] ⚙️ Applying KernelPatch-Next..."
+          "$KPTTOOLS" -p -i "$IMAGE" -k "$KPIMG" -o "$KPOUTPUT"
+
+          # Bring the output next to Image so both variants share the code below
+          [[ -s "$KPOUTPUT" ]] || { echo "└─ [Error] ❌ KernelPatch-Next failed"; exit 1; }
+          mv -f "$KPOUTPUT" "${ANYKERNEL}/oImage"
+        fi
+
+        # =====================================================================
+        # Common finish: replace Image with the patched oImage and verify
+        # =====================================================================
+        [[ -s "${ANYKERNEL}/oImage" ]] || {
+          echo "└─ [Error] ❌ Patch produced no oImage"; exit 1; }
+
+        mv -f "${ANYKERNEL}/oImage" "$IMAGE"
+
+        echo "└─ [Info] 🔍 Verifying Patched Image..."
+        if sha256sum -c Image.sha256 >/dev/null 2>&1; then
+          echo "└─ [Warn] ⚠️ Image checksum unchanged, patch may not have been applied"
+        else
+          echo "└─ [Result] 🎉 Kernel Image Successfully Modified"
+        fi
+
+        echo "------------------------------"
+        echo "└─ [Result] 🎉 KernelPatch (${KERNELPATCH}) Completed"
+        echo "└─ [Info] 📦 AnyKernel3 Image Ready : ${IMAGE}"
+        echo "------------------------------"
+
+# =============================================================================
+# SUGGESTIONS & RECOMMENDATIONS
+# -----------------------------------------------------------------------------
+# 1. Pin KPN releases (KPNTAG) for reproducible builds. "latest" can change
+#    underneath you and break a build that worked yesterday.
+# 2. Verify downloaded tools. If upstream publishes checksums, compare them
+#    before chmod +x; you are executing downloaded binaries.
+# 3. Pass GITHUB_TOKEN to the API calls (Authorization header) to avoid
+#    unauthenticated rate limits on shared runners.
+# 4. If jq is available on your runner, parse tag_name with
+#    jq -r '.tag_name' instead of sed; it is sturdier.
+# 5. Make the failed-checksum case an error instead of a warning if you
+#    never want to ship an unpatched Image by accident.
+# 6. Pin the AnyKernel3 clone to a commit/tag instead of a moving branch.
+# 7. Move the repeated "echo" banners into one log() helper to shorten this
+#    file further.
+# =============================================================================
