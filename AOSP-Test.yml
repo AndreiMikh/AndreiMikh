@@ -1,6 +1,6 @@
 # AOSP Test Workflow
 # Purpose :
-#   Builds an OnePlus AOSP Kernel (Lineage / CrDroid Sources) With Optional Root Engine,
+#   Builds an OnePlus AOSP Kernel (Lineage / CrDroid Sources) With Optional Root Engine
 #   SuSFS, NoMount, BBG, LZ4 Neon, Netfilter, BBR, DroidSpaces and NTSync Integrations
 # Composite Actions Used (Both Live in AndreiMikh-Kernel-Lab, Checked Out to ./work) :
 #   - Resolve-Root-Source  : Resolves Setup Repository, Exact Commit, Version, Manager Tag
@@ -19,7 +19,7 @@
 #   - Root Source Summary Surfaces Fallback State in the Job Summary
 # Recommendations Not Applied (Need Changes Outside This File) :
 #   - Add an Optional BRANDING Input to Configure-Root-Engine, it Hard-Codes 'Crimson-' and
-#     the Old AOSP Workflow Used 'Crimson-AOSP-' (Manager Version Strings Changed)
+#      Old AOSP Workflow Used 'Crimson-AOSP-' (Manager Version Strings Changed)
 #   - Pin Third-Party Setup Scripts (NoMount, Baseband Guard) to a Commit SHA Instead of a Branch
 name: ☘️ AOSP Test
 run-name: "🟢 ${{ inputs.DEVICE }} | ${{ inputs.AOSPSOURCE }} | ${{ inputs.ROOTBRANCHSOURCE }}"
@@ -549,7 +549,7 @@ jobs:
             ["CrDroid-16.0]"]="CrDroid(16.0)"
           )
           SUFFIX+="${AOSPSOURCEMAP[$AOSPSOURCE]:-}"
-          # Root Engine Source (KernelSU Was Missing From the Old Map)
+          # Root Engine Source (KernelSU was Missing From the Old Map)
           declare -A ROOTENGINEMAP=(
             ["BakaSU"]="-BakaSU"
             ["KernelSU-Next"]="-KernelSU-Next"
@@ -696,7 +696,7 @@ jobs:
               fi
 
             else
-              # Publish Clang Archive When Asset Is Missing
+              # Publish Clang Archive When Asset is Missing
               gh release upload "$TOOLCHAINRELEASE" "$TOOLCHAINFILE" \
                 --repo "$OWNERREPO"
               echo "└─ 📤 Clang Archive Published"
@@ -708,7 +708,7 @@ jobs:
             echo "source=aosp" >> "$GITHUB_OUTPUT"
           fi
 
-          # Extract Clang Toolchain Into Workspace
+          # Extract Clang Toolchain into Workspace
           echo "└─ 📦 Extracting Clang..."
           tar -xzf "$TOOLCHAINFILE" -C "$TOOLCHAINDIRECTORY"
           # Verify Clang Executable After Extraction
@@ -839,7 +839,7 @@ jobs:
           echo "└─ 📌 Download Completed"
           ls -lh "$CACHEFILE"
           echo "└─ 📊 Archive Size: $(stat -c%s "$CACHEFILE") Bytes"
-          # Validate Zstandard Archive
+          # Validate ZSTandard Archive
           echo "└─ 🔎 Validating Zstandard Archive..."
           if ! zstd -t -q "$CACHEFILE"; then
             echo "└─ ⚠️ Archive Validation Failed"
@@ -872,7 +872,7 @@ jobs:
 
       - name: 💾 Restore Compiler Cache
         id: ccache-restore
-        # Only Runs When the Public Release Cache Was Not Restored
+        # Only Runs When the Public Release Cache was Not Restored
         if: ${{ inputs.BUILDCCACHE && steps.ccache-public.outputs.restored != 'true' }}
         uses: actions/cache@v6
         with:
@@ -1427,7 +1427,7 @@ jobs:
             exit 1
           fi
 
-          # Verify Automatic Local Version Is Disabled
+          # Verify Automatic Local Version is Disabled
           if ! grep -Fxq '# CONFIG_LOCALVERSION_AUTO is not set' "$DEFCONFIG"; then
             echo "└─ ⚠️ Failed to Disable Automatic Kernel Local Version"
             exit 1
@@ -1436,16 +1436,16 @@ jobs:
           # Display Configured Kernel Local Version
           echo "└─ 📌 Kernel Local Version        :"
           grep '^CONFIG_LOCALVERSION=' "$DEFCONFIG"
-          # Define SetLocalVersion Script
+          # Define Set Local Version Script
           SETLOCALVERSION="$SOURCEDIR/scripts/setlocalversion"
-          # Verify SetLocalVersion Script Exists
+          # Verify Set Local Version Script Exists
           if [[ ! -f "$SETLOCALVERSION" ]]; then
-            echo "└─ ⚠️ SetLocalVersion Not Found : $SETLOCALVERSION"
+            echo "└─ ⚠️ Set Local Version Not Found : $SETLOCALVERSION"
             exit 1
           fi
 
           # Remove Dirty Kernel Suffix
-          echo "└─ 🧹 Removing -Dirty Kernel Suffix from Kernel Release..."
+          echo "└─ 🧹 Removing Dirty Kernel Suffix From Kernel Release..."
           if grep -Fq "printf '%s' -dirty" "$SETLOCALVERSION"; then
             sed -i \
               "s/printf '%s' -dirty/printf '%s' ''/g" \
@@ -1523,8 +1523,8 @@ jobs:
         # Composite Contract :
         #   KERNELPLATFORM : Directory the Setup Script Runs in (Kernel Source Root)
         #   PATCHDIR       : SuSFS Enable / Hook Rewrite Patches (SukiSU-Nova-Main Only)
-        #   DEFCONFIG      : Inherited From GITHUB_ENV, Used by BakaSU Name Format
-        # Composite Exports KSUVERSION, KSUVER and GITCOMMITHASH to GITHUB_ENV on its Own
+        #   DEFCONFIG      : Inherited From Environment, Used by BakaSU Name Format
+        # Composite Exports KSUVERSION, KSUVER and GITCOMMITHASH to Environment on its Own
         uses: ./work/AndreiMikh-Kernel-Lab/.github/actions/Configure-Root-Engine
         env:
           KERNELPLATFORM: ${{ env.SOURCEDIR }}
@@ -1541,7 +1541,7 @@ jobs:
           MANAGERTAG: ${{ steps.manager.outputs.managertag }}
           # Normalized SuSFS Flag ('-1' = Off, Empty = Latest, Anything Else = Revision)
           SUSFS: ${{ steps.validate.outputs.susfs }}
-          # Fallback State From Resolver (Clone Remap Needs These When Primary Server is Down)
+          # Fallback State From Resolver (Clone Re-Map Needs these When Primary Server is Down)
           ROOTSOURCEFALLBACK: ${{ steps.manager.outputs.rootsourcefallback }}
           ROOTSOURCEBRANCH: ${{ steps.manager.outputs.rootsourcebranch }}
           ROOTSOURCEPRIMARYREPO: ${{ steps.manager.outputs.rootsourceprimaryrepo }}
@@ -1576,9 +1576,9 @@ jobs:
             echo "| Manager Channel | ${MANAGERCHANNELTAG:-None} |"
             echo "| Fallback Source | ${ROOTSOURCEFALLBACK} |"
           } >> "$GITHUB_STEP_SUMMARY"
-          # Warn Loudly When the Primary Server Was Replaced by the Fallback Repository
+          # Warn Loudly When the Primary Server was Replaced by the Fallback Repository
           if [[ "$ROOTSOURCEFALLBACK" == "true" ]]; then
-            echo "::warning::Root Source Fallback Active, Commit Count and Version May Differ From the Primary Server"
+            echo "::warning::Root Source Fallback Active, Commit Count and Version may Differ From the Primary Server"
             echo "> ⚠️ Fallback Source Active, Version Was Counted on \`${ROOTSOURCEBRANCH}\`" >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -1635,7 +1635,7 @@ jobs:
 
           echo "└─ 📌 SuSFS Repository : ${SUSFSREPOURL}"
           echo "└─ 📌 SuSFS Branch     : ${SUSFSBRANCH}"
-          # Clone Official SuSFS Repository With Retries
+          # Clone Official SuSFS Repository with Retries
           echo "└─ 📥 Cloning SuSFS Repository..."
           rm -rf "${SUSFSKERNEL}"
           CLONED=false
@@ -1841,10 +1841,10 @@ jobs:
             exit 1
           fi
 
-          # Copy SuSFS Files Into Kernel Source
+          # Copy SuSFS Files into Kernel Source
           echo "└─ 📥 Copying SuSFS Files..."
           if ! cp -an "${SUSFSFS}/." "${SOURCEDIR}/fs/"; then
-            echo "└─ ⚠️ Failed to Copy SuSFS Filesystem Sources"
+            echo "└─ ⚠️ Failed to Copy SuSFS File System Sources"
             exit 1
           fi
 
@@ -2165,7 +2165,7 @@ jobs:
             exit 1
           fi
 
-          # Navigate To Kernel Source Directory
+          # Navigate to Kernel Source Directory
           cd "$SOURCEDIR"
           echo "└─ ➡️ Working Directory : $(pwd)"
           # Download And Execute Setup Script With Retries
@@ -2192,7 +2192,7 @@ jobs:
             exit 1
           fi
 
-          # Add Baseband Guard To Linux Security Defaults
+          # Add Baseband Guard to Linux Security Defaults
           echo "└─ ⚙️ Updating Linux Security Configuration..."
           awk '
             BEGIN { in_block=0 }
@@ -2371,7 +2371,7 @@ jobs:
               exit 9
             fi
 
-            # Verify SYSVSEM, SYSVSHM and SYSVIPC Fields Were Injected Successfully
+            # Verify SYSVSEM, SYSVSHM and SYSVIPC Fields were Injected Successfully
             echo "└─ 🔎 Verifying Injection..."
             # Verify SYSVSEM Field Was Injected Successfully
             grep -q "struct sysv_sem" "$SCHEDFILE" || {
@@ -2379,13 +2379,13 @@ jobs:
               exit 1
             }
 
-            # Verify SYSVSHM Field Was Injected Successfully
+            # Verify SYSVSHM Field was Injected Successfully
             grep -q "struct sysv_shm" "$SCHEDFILE" || {
               echo "└─ ⚠️ Missing SYSVSHM Injection"
               exit 1
             }
 
-            # Verify CONFIG_SYSVIPC Guard Exists
+            # Verify CONFIG SYSVIPC Guard Exists
             grep -q "CONFIG_SYSVIPC" "$SCHEDFILE" || {
               echo "└─ ⚠️ Missing SYSVIPC Configuration Guard"
               exit 1
@@ -3097,7 +3097,7 @@ jobs:
                   echo "└─ ⚠️ LineageOS Security Patchlevel Not Found"
                 fi
               else
-                echo "└─ ⚠️ Failed To Fetch LineageOS Release Metadata"
+                echo "└─ ⚠️ Failed to Fetch LineageOS Release Metadata"
               fi
               ;;
             CrDroid-17.0|CrDroid-16.0)
@@ -3151,7 +3151,7 @@ jobs:
                   echo "└─ ⚠️ CrDroid Security Patchlevel Not Found"
                 fi
               else
-                echo "└─ ⚠️ Failed To Fetch CrDroid OTA Metadata"
+                echo "└─ ⚠️ Failed to Fetch CrDroid OTA Metadata"
               fi
               ;;
           esac
@@ -3179,13 +3179,13 @@ jobs:
           # Compress AnyKernel3 Package
           cd "$PACKDIR"
           if ! zip -r9 "$ZIPPATH" . -x "*.git*" >/dev/null; then
-            echo "└─ ⚠️ Failed To Create AnyKernel3 ZIP"
+            echo "└─ ⚠️ Failed to Create AnyKernel3 ZIP"
             exit 1
           fi
 
           cd "$GITHUB_WORKSPACE"
           if [[ ! -s "$ZIPPATH" ]]; then
-            echo "└─ ⚠️ AnyKernel3 ZIP Missing or Empty"
+            echo "└─ ⚠️ AnyKernel3 Zip Missing or Empty"
             exit 1
           fi
 
@@ -3199,7 +3199,7 @@ jobs:
             # Copy Raw Kernel Image
             cp "$IMAGE" "${OUTDIR}/Image"
             if [[ ! -s "${OUTDIR}/Image" ]]; then
-              echo "└─ ⚠️ Failed To Generate Raw Kernel Image"
+              echo "└─ ⚠️ Failed to Generate Raw Kernel Image"
               exit 1
             fi
 
@@ -3209,7 +3209,7 @@ jobs:
             echo "└─ 📦 Generating Boot Image..."
             echo "└─ 📲 Android Security Patchlevel : ${AOSPPATCHLEVEL}"
             if ! command -v mkbootimg >/dev/null 2>&1; then
-              echo "└─ ⚠️ MK Boot Img Not Found In PATH"
+              echo "└─ ⚠️ MK Boot Img Not Found in Path"
               exit 1
             fi
 
@@ -3313,15 +3313,15 @@ jobs:
             cd "$(dirname "$CONFIGFILE")"
             zip -q "$ZIPFILE" "$(basename "$CONFIGFILE")"
           )
-          # Validate ZIP Archive Integrity
+          # Validate Zip Archive Integrity
           if ! unzip -tq "$ZIPFILE"; then
-            echo "└─ ⚠️ Configuration ZIP Validation Failed"
+            echo "└─ ⚠️ Configuration Zip Validation Failed"
             exit 1
           fi
 
-          # Display ZIP Archive Details and Contents
-          echo "└─ 📌 ZIP Created Successfully"
-          echo "└─ 📊 ZIP Size : $(stat -c '%s bytes' "$ZIPFILE")"
+          # Display Zip Archive Details and Contents
+          echo "└─ 📌 Zip Created Successfully"
+          echo "└─ 📊 Zip Size : $(stat -c '%s bytes' "$ZIPFILE")"
           echo "└─ 📄 Contents :"
           unzip -l "$ZIPFILE"
           # Validate GitHub CLI Availability
@@ -3349,7 +3349,7 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --clobber
           else
-            # Create a New Release and Upload Kernel Configuration ZIP
+            # Create a New Release and Upload Kernel Configuration Zip
             echo "└─ 📌 Release Not Found : Creating $TAG"
             gh release create "$TAG" \
               "$ZIPFILE" \
@@ -3363,7 +3363,7 @@ jobs:
           echo "└─ 🔗 https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
 
       - name: ☁️ Upload Public Compiler Cache
-        # Debug Builds Never Compile, so There is Nothing Worth Caching
+        # Debug Builds Never Compile, so there is Nothing Worth Caching
         if: ${{ inputs.BUILDCCACHE && !inputs.DEBUGKERNELBUILD }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -3403,7 +3403,7 @@ jobs:
           rm -f "$ARCHIVE"
           # Try Compression Levels Until Archive Fits
           for LEVEL in 1 3 5 7 9 11 13 15 17 19; do
-            echo "└─ 🗜️ Creating Archive with Zstandard Level -$LEVEL..."
+            echo "└─ 🗜️ Creating Archive with ZSTandard Level -$LEVEL..."
             if ! tar -I "zstd -T0 -${LEVEL}" \
               -cf "$ARCHIVE" \
               -C "$CCACHE_DIR" .; then
@@ -3439,7 +3439,7 @@ jobs:
             exit 1
           fi
 
-          echo "└─ 📌 Selected Zstandard Level  : -$SELECTEDLEVEL"
+          echo "└─ 📌 Selected ZSTandard Level  : -$SELECTEDLEVEL"
           echo "└─ 📦 Final Archive Size        : $(du -sh "$ARCHIVE" | cut -f1)"
           echo "└─ 🚀 Uploading Public Compiler Cache..."
           # Check the Release First, Instead of Trying to Create it and Reading the Failure as a Signal
