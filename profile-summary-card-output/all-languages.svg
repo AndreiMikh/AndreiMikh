@@ -34,6 +34,6 @@
 <rect x="190" y="330" width="4" height="16" rx="8" fill="#58a6ff"/>
 <text x="680" y="345" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#8b949e">0.04%</text>
 <text x="860" y="345" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#6e7681">166 B</text>
-<text x="40" y="401" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#6e7681">5 Repositories Scanned</text>
+<text x="40" y="401" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#6e7681">3 Repositories Scanned</text>
 <text x="860" y="401" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#6e7681">Updated Automatically</text>
 </svg>
