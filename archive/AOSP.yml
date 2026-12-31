@@ -2,7 +2,7 @@
 # Purpose :
 #   Builds an OnePlus AOSP Kernel (Lineage / CrDroid Sources) With Optional Root Engine
 #   SuSFS, NoMount, BBG, LZ4 Neon, Netfilter, BBR, DroidSpaces, NTSync, ReKernel and BORE Integrations
-# Composite Actions Used (Both Live in AndreiMikh-Kernel-Lab, Checked Out to ./work) :
+# Composite Actions Used (Both Live in Kernel-Lab, Checked Out to Work) :
 #   - Resolve-Root-Source  : Resolves Setup Repository, Exact Commit, Version, Manager Tag
 #   - Root-Configuration   : Downloads Setup Script, Pins Commit, Applies Engine Tweaks
 #   - ADIOS                : Applies the ADIOS Patch and Reports its State
@@ -10,16 +10,14 @@
 # Configuration Contract :
 #   - Every Defconfig Write Lives in the Single '⚙️ Kernel Configuration' Step
 #   - SETCONFIG Updates Existing Options or Appends Missing Ones
-#   - HIDECONFIG Records Options That Must Appear 'Not Set' in Embedded Configuration
-#   - FAKECONFIG Injects the Makefile Rule That Rewrites Those Options on Config Generation
+#   - HIDECONFIG Records Options that must Appear 'Not Set' in Embedded Configuration
+#   - FAKECONFIG Injects the Makefile Rule that Rewrites those Options on Config Generation
 #   - BORE Runtime Default is Enabled Unless AOSPDEFAULTBORE Says Otherwise
 # Composite Contract :
 #   - Root-Configuration Does Change Directory to 'KERNELPLATFORM' so it is Pointed at the Kernel Source Directory
 #   - Root-Configuration Reads PATCHDIR and DEFCONFIG From the Environment
-#   - SUSFS Input Disables Integration When it Starts With '-' (or is '0'), so the Validate
+#   - SUSFS Input Disables Integration When it Starts with '-' (or is '0'), so the Validate
 #     Step Normalizes the Workflow Input Once and Both Composite and Inline Steps Share it
-# Log Format :
-#   - Every Log Line Starts With '└─ [Info]', '└─ [Warn]' or '└─ [Result]' Followed by an Emoji (Never ✅) and a Comment
 name: ☘️ AOSP
 run-name: "🟢 ${{ inputs.DEVICE }} | ${{ inputs.AOSPSOURCE }} | ${{ inputs.ROOTBRANCHSOURCE }}"
 on:
@@ -344,8 +342,8 @@ jobs:
           SUSFSREPOSITORY: ${{ inputs.SUSFSREPOSITORY }}
         run: |
           set -Eeuo pipefail
-          # Root Engine and Root Manager Branch Must Belong Together
-          # (Resolve-Root-Source Does Not Cross-Check Them, a Mismatch Would Build the Wrong Source)
+          # Root Engine and Root Manager Branch must Belong Together
+          # (Resolve-Root-Source Does Not Cross-Check them, a Mismatch Would Build the Wrong Source)
           case "${ROOTENGINE}:${ROOTBRANCHSOURCE}" in
             BakaSU:BakaSU-Main | \
             KernelSU-Next:KernelSU-Next-Dev-SUSFS | \
@@ -373,7 +371,7 @@ jobs:
           # Normalize SuSFS Revision Once, Every Later Step Reads This Single Value
           #   Empty or '0' : Enabled, Latest Revision
           #   '-...'       : Disabled (Composite and Inline Steps Both Read '-1' as Off)
-          #   Anything Else: Enabled, Rolled Back to That Revision
+          #   Anything Else: Enabled, Rolled Back to that Revision
           SUSFS="$(printf '%s' "$SUSFSREPOSITORY" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
           if [[ "$SUSFS" == -* ]]; then
             SUSFSFLAG="-1"
@@ -447,7 +445,7 @@ jobs:
         id: build-identity
         shell: bash
         env:
-          # Every Input Enters Through env:, Nothing is Pasted Into Shell Source
+          # Every Input Enters Through Environment:, Nothing is Pasted into Shell Source
           DEVICE: ${{ inputs.DEVICE }}
           CPU: ${{ steps.cpu-info.outputs.cpu }}
           AOSPSOURCE: ${{ inputs.AOSPSOURCE }}
@@ -584,7 +582,7 @@ jobs:
 
           SUFFIX+="${AOSPSOURCEMAP[$AOSPSOURCE]:-}"
 
-          # Root Engine Source (KernelSU Was Missing From the Old Map)
+          # Root Engine Source (KernelSU was Missing From the Old Map)
           declare -A ROOTENGINEMAP=(
             ["BakaSU"]="-BakaSU"
             ["KernelSU-Next"]="-KernelSU-Next"
@@ -901,7 +899,7 @@ jobs:
 
           # Validate Downloaded Archive
           if [[ ! -s "$CACHEFILE" ]]; then
-            echo "└─ [Warn] ⚠️ Downloaded Archive Missing Or Empty"
+            echo "└─ [Warn] ⚠️ Downloaded Archive Missing or Empty"
             rm -f "$CACHEFILE"
             exit 0
           fi
@@ -2615,7 +2613,7 @@ jobs:
           # Runs on Script Exit (See Trap Below) if Any Options were Hidden, it :
           #   1. Appends a Rule to the Kernel Makefile (only Once) that Rewrites
           #      'CONFIG KSU...' to '# CONFIG KSU is Not Set' When Generating Configuration Data
-          #   2. Exports CONFIG_FAKE_DISABLE (Space-Separated List) to Later Workflow Steps
+          #   2. Exports CONFIG FAKE DISABLE (Space-Separated List) to Later Workflow Steps
           FAKECONFIG() {
             # Nothing was Hidden, so Leave Makefile Untouched
             [[ ${#HIDECONFIGS[@]} -eq 0 ]] && return 0
@@ -2842,7 +2840,7 @@ jobs:
             exit 1
           }
 
-          # Warn on Duplicate Options (Should Never Happen With SETCONFIG)
+          # Warn on Duplicate Options (Should Never Happen with SETCONFIG)
           DUPES="$(grep -oE '^CONFIG_[A-Z0-9_]+=' "$DEFCONFIG" | sort | uniq -d || true)"
           if [[ -n "$DUPES" ]]; then
             echo "::warning::└─ [Warn] ⚠️ Duplicate Kernel Options Found in Default Configuration"
